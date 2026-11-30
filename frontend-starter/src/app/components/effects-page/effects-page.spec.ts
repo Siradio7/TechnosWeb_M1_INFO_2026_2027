@@ -32,6 +32,19 @@ describe('EffectsPageComponent', () => {
     expect(el.querySelectorAll('input[type="range"]')).toHaveLength(10);
   });
 
+  it("affiche le visualiseur au-dessus de l'égaliseur", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const fixture = TestBed.createComponent(EffectsPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+    const viz = el.querySelector('app-visualizer');
+    const eq = el.querySelector('app-equalizer-panel');
+    expect(viz).not.toBeNull();
+    expect(viz!.querySelector('canvas[role="img"]')).not.toBeNull();
+    expect(viz!.compareDocumentPosition(eq!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("la route 'effects' charge la page et est protégée par authGuard", () => {
     const route = routes.find((r) => r.path === 'effects');
     expect(route).toBeDefined();

@@ -1,0 +1,17 @@
+<section class="visualizer" aria-labelledby="visualizer-title">
+  <h2 id="visualizer-title">Visualiseur</h2>
+  <div class="modes" role="group" aria-label="Mode du visualiseur">
+    <button type="button" [attr.aria-pressed]="mode() === 'spectrum'" (click)="setMode('spectrum')">
+      Spectre
+    </button>
+    <button type="button" [attr.aria-pressed]="mode() === 'oscilloscope'" (click)="setMode('oscilloscope')">
+      Oscilloscope
+    </button>
+  </div>
+  <canvas #canvas role="img" [attr.aria-label]="canvasLabel()"></canvas>
+  <div class="level">
+    <label for="visualizer-meter">Niveau</label>
+    <meter id="visualizer-meter" min="0" max="1" [value]="meter()" [attr.aria-valuetext]="dbLabel()"></meter>
+    <span class="db" aria-live="off">{{ dbLabel() }}</span>
+  </div>
+</section>

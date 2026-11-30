@@ -420,3 +420,20 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Un preset sauvegardé portant le nom d'une propriété héritée d'`Object` (par exemple `toString`) était accepté. La vérification utilise maintenant `Object.hasOwn`.
   - Un redémarrage du moteur pendant sa fermeture laissait le nouveau contexte sans égaliseur, car l'état restait `running`. Le signal `generation` corrige ce cas.
 * **Vérifications :** 62 tests ajoutés. Frontend : 289 tests sur 289 réussis, et `ng build` réussit.
+
+## F5 — Visualiseur (spectre, oscilloscope, vu-mètre)
+
+* **Objectif :** rendre le son visible en temps réel à partir de l'`AnalyserNode` du moteur.
+* **Modifications apportées :**
+  - `shared/audio/visualizer-math.ts` : des fonctions pures.
+    - `computeBars()` regroupe les bins FFT en 48 barres sur une échelle logarithmique de 20 Hz à 20 kHz.
+    - `computeRms()`, `rmsToDb()` (plancher à −60 dB) et `dbToMeter()` alimentent le vu-mètre.
+  - `shared/audio/visualizer-renderer.ts` : le dessin sur Canvas 2D (`drawSpectrum`, `drawOscilloscope`, `drawIdle`).
+  - `components/visualizer/` : un canvas accessible (`role="img"` et `aria-label` selon le mode), le choix entre spectre et oscilloscope, et un `<meter>` avec `aria-valuetext` en dB.
+    - La boucle `requestAnimationFrame` ne tourne que pendant la lecture, et jamais en double.
+    - Les tampons `Uint8Array` sont réutilisés d'une image à l'autre, et le canvas suit la taille affichée grâce à `ResizeObserver` et `devicePixelRatio`.
+    - Le rafraîchissement est limité à ~4 images/s avec `prefers-reduced-motion`.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - `computeBars()` produisait des `NaN` avec une fréquence minimale de 0 Hz. La fonction vérifie maintenant ses bornes.
+  - Le signal du vu-mètre était modifié à chaque image (60 Hz), ce qui relançait la détection de changements d'Angular à ce rythme. Il est maintenant limité à 10 Hz, et à 4 Hz avec `prefers-reduced-motion`.
+* **Vérifications :** 53 tests ajoutés. Frontend : 342 tests sur 342 réussis, et `ng build` réussit.
