@@ -12,12 +12,12 @@
       
       <label>
         Titre de la piste
-        <input [formControl]="title" placeholder="Titre personnalisé (facultatif)" />
+        <input [formControl]="title" [disabled]="uploading()" placeholder="Titre personnalisé (facultatif)" />
       </label>
 
       <label>
         Fichier audio (MP3, WAV, OGG, M4A - max 25 Mo)
-        <input #fileInput type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,.mp3,.wav,.ogg,.m4a" (change)="choose($event)" />
+        <input #fileInput type="file" [disabled]="uploading()" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,.mp3,.wav,.ogg,.m4a" (change)="choose($event)" />
       </label>
 
       @if (file) {
@@ -26,13 +26,28 @@
         </p>
       }
 
+      <!-- État 2 : Progression de l'upload en cours avec barre et pourcentage -->
+      @if (uploading()) {
+        <div class="progress-box">
+          <div class="progress-bar-container">
+            <div class="progress-bar" [style.width.%]="uploadProgress() ?? 0"></div>
+          </div>
+          <div class="progress-text">
+            <span>Téléversement vers le serveur…</span>
+            <b>{{ uploadProgress() ?? 0 }}%</b>
+          </div>
+        </div>
+      }
+
       <button type="button" (click)="upload(fileInput)" [disabled]="!file || uploading()">
-        @if (uploading()) { Téléversement en cours… } @else { Envoyer le morceau }
+        @if (uploading()) { Envoi en cours ({{ uploadProgress() ?? 0 }}%)… } @else { Envoyer le morceau }
       </button>
 
+      <!-- État 3 : Réussite -->
       @if (uploadSuccess()) {
         <p class="success-message">{{ uploadSuccess() }}</p>
       }
+      <!-- État 4 : Échec -->
       @if (uploadError()) {
         <p class="error">{{ uploadError() }}</p>
       }
@@ -101,8 +116,9 @@
                 type="button"
                 class="btn-delete"
                 (click)="deleteTrack(track)"
+                [disabled]="deletingTrackId() !== null"
                 [attr.aria-label]="'Supprimer ' + track.title">
-                🗑
+                @if (deletingTrackId() === track.id) { ⏳ } @else { 🗑 }
               </button>
             </div>
           </div>

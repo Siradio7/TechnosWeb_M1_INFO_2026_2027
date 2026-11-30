@@ -1,3 +1,5 @@
+@import '@angular/material/prebuilt-themes/azure-blue.css';
+
 :root {
   font-family: Inter, system-ui, sans-serif;
   color: #17312a;
@@ -33,3 +35,17 @@ audio { width: 100%; }
   nav { margin-top: 1rem; }
   .grid .card { margin-bottom: 1rem; }
 }
+
+/* Styles pour les messages MatSnackBar de succès et d'erreur */
+.snackbar-success {
+  --mat-snack-bar-button-color: #6ee7b7;
+  --mdc-snackbar-container-color: #123d32;
+  --mdc-snackbar-supporting-text-color: #ffffff;
+}
+
+.snackbar-error {
+  --mat-snack-bar-button-color: #fecaca;
+  --mdc-snackbar-container-color: #991b1b;
+  --mdc-snackbar-supporting-text-color: #ffffff;
+}
+

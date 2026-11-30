@@ -17,6 +17,36 @@
   font-size: 0.9rem;
 }
 
+.progress-box {
+  margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.progress-bar-container {
+  width: 100%;
+  height: 8px;
+  background: #e1ebe7;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #1d755e, #3cb371);
+  border-radius: 4px;
+  transition: width 0.2s ease-in-out;
+}
+
+.progress-text {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #276c57;
+}
+
 .player-box {
   margin: 1rem 0 1.5rem;
   padding: 1rem;

@@ -1,5 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { HttpEvent, HttpEventType } from '@angular/common/http';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
 
@@ -22,9 +24,9 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
 /**
  * Composant de gestion de la bibliothèque audio :
  * - Pagination serveur avec contrôles aux bornes
- * - Téléversement multipart avec validation locale (taille <= 25 Mo et format audio)
+ * - Téléversement multipart avec progression (0-100%) et validation locale (taille <= 25 Mo et format audio)
  * - Lecture audio sécurisée via Blob et ObjectURL avec révocation mémoire à la destruction
- * - Suppression de pistes avec confirmation
+ * - Suppression de pistes avec confirmation, protection anti-rebond et notifications SnackBar
  */
 @Component({
   imports: [ReactiveFormsModule],
@@ -34,6 +36,7 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
 export class TracksPageComponent {
   private readonly service = inject(TrackService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly snackBar = inject(MatSnackBar);
 
   // État de la liste paginée
   readonly tracks = signal<Track[]>([]);
@@ -41,11 +44,13 @@ export class TracksPageComponent {
   readonly pages = signal(1);
   readonly loading = signal(false);
   readonly error = signal('');
+  readonly deletingTrackId = signal<string | null>(null);
 
-  // État du formulaire d'upload
+  // État du formulaire d'upload et progression
   readonly title = new FormControl('', { nonNullable: true });
   file?: File;
   readonly uploading = signal(false);
+  readonly uploadProgress = signal<number | null>(null);
   readonly uploadError = signal('');
   readonly uploadSuccess = signal('');
 
@@ -137,32 +142,54 @@ export class TracksPageComponent {
     this.load();
   }
 
-  /** Envoie le fichier audio et son titre sous forme de FormData multipart. */
+  /**
+   * Envoie le fichier audio et son titre sous forme de FormData multipart
+   * avec suivi temps réel de la progression de téléversement (0-100%).
+   */
   upload(fileInput: HTMLInputElement): void {
     if (!this.file || this.uploading()) return;
 
     this.uploading.set(true);
+    this.uploadProgress.set(0);
     this.uploadError.set('');
     this.uploadSuccess.set('');
 
     const trackTitle = this.title.value.trim() || this.file.name;
 
     this.service.upload(this.file, trackTitle).subscribe({
-      next: (track) => {
-        console.debug('[TracksPage] Piste téléversée avec succès', track.id);
-        this.uploadSuccess.set(`Piste "${track.title}" importée avec succès !`);
-        this.uploading.set(false);
-        this.title.setValue('');
-        this.file = undefined;
-        fileInput.value = '';
-        // Retour sur la première page pour visualiser la nouvelle piste
-        this.page.set(1);
-        this.load();
+      next: (event: HttpEvent<Track>) => {
+        if (event.type === HttpEventType.UploadProgress) {
+          const percent = event.total ? Math.round((100 * event.loaded) / event.total) : 0;
+          this.uploadProgress.set(percent);
+          console.debug(`[TracksPage] Progression upload: ${percent}%`);
+        } else if (event.type === HttpEventType.Response) {
+          const track = event.body!;
+          console.debug('[TracksPage] Piste téléversée avec succès', track.id);
+          this.uploadSuccess.set(`Piste "${track.title}" importée avec succès !`);
+          this.snackBar.open(`Piste "${track.title}" ajoutée avec succès`, 'Fermer', {
+            duration: 3500,
+            panelClass: ['snackbar-success'],
+          });
+          this.uploading.set(false);
+          this.uploadProgress.set(null);
+          this.title.setValue('');
+          this.file = undefined;
+          fileInput.value = '';
+          // Retour sur la première page pour visualiser la nouvelle piste
+          this.page.set(1);
+          this.load();
+        }
       },
       error: (err: { error?: { message?: string } }) => {
         console.error('[TracksPage] Échec du téléversement', err);
-        this.uploadError.set(err.error?.message ?? 'Échec lors du téléversement du fichier');
+        const message = err.error?.message ?? 'Échec lors du téléversement du fichier';
+        this.uploadError.set(message);
+        this.snackBar.open(message, 'Fermer', {
+          duration: 5000,
+          panelClass: ['snackbar-error'],
+        });
         this.uploading.set(false);
+        this.uploadProgress.set(null);
       },
     });
   }
@@ -190,25 +217,65 @@ export class TracksPageComponent {
     });
   }
 
-  /** Supprime la piste sélectionnée avec confirmation préalable. */
+  /**
+   * Supprime la piste sélectionnée avec confirmation préalable,
+   * protection anti-rebond (désactivation double-clic),
+   * notification SnackBar et gestion spécifique du cas 404.
+   */
   deleteTrack(track: Track): void {
+    if (this.deletingTrackId()) {
+      return; // Empêche un double clic ou suppression simultanée
+    }
+
     if (!confirm(`Supprimer définitivement "${track.title}" ?`)) {
       return;
     }
 
+    this.deletingTrackId.set(track.id);
+
     this.service.delete(track.id).subscribe({
       next: () => {
         console.debug('[TracksPage] Piste supprimée', track.id);
+        this.deletingTrackId.set(null);
+
+        // Si la piste supprimée était en cours d'écoute, stopper le lecteur
         if (this.currentTrack()?.id === track.id) {
           this.revokeAudioUrl();
           this.audioUrl.set('');
           this.currentTrack.set(null);
         }
+
+        // Notification de succès via MatSnackBar
+        this.snackBar.open(`Piste "${track.title}" supprimée avec succès`, 'Fermer', {
+          duration: 3500,
+          panelClass: ['snackbar-success'],
+        });
+
+        // Si on supprime le dernier élément d'une page > 1, revenir à la page précédente
+        if (this.tracks().length === 1 && this.page() > 1) {
+          this.page.set(this.page() - 1);
+        }
         this.load();
       },
-      error: (err: { error?: { message?: string } }) => {
+      error: (err: { status?: number; error?: { message?: string } }) => {
         console.error('[TracksPage] Échec de la suppression', err);
-        this.error.set(err.error?.message ?? 'Impossible de supprimer cette piste');
+        this.deletingTrackId.set(null);
+
+        if (err.status === 404) {
+          this.snackBar.open(
+            `Cette piste n'existe plus ou a déjà été supprimée.`,
+            'Fermer',
+            { duration: 5000, panelClass: ['snackbar-error'] }
+          );
+          // Actualise la liste pour retirer la piste orpheline de l'affichage
+          this.load();
+        } else {
+          const message = err.error?.message ?? 'Impossible de supprimer cette piste';
+          this.snackBar.open(message, 'Fermer', {
+            duration: 5000,
+            panelClass: ['snackbar-error'],
+          });
+        }
       },
     });
   }
