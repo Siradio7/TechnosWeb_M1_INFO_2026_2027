@@ -258,6 +258,39 @@ Enrichissement de la suite de tests Node.js native (`node --test`) avec **5 nouv
 
 **Résultat d'exécution :** `7 passed (7)` en 155 ms sans dépendance à MongoDB.
 
+### 3. Rapport des tests : résultats attendus et observés
+
+Dernière exécution le 30/11/2026, avec `npm test` dans `frontend-starter/` (Vitest) et `npm test` dans `backend/` (`node --test`).
+
+#### Frontend : 10 tests, 10 réussis (282 ms)
+
+| # | Fichier | Scénario testé | Résultat attendu | Résultat observé |
+|---|---------|----------------|------------------|------------------|
+| F1 | `auth.service.spec.ts` | `login()` avec des identifiants valides | `POST /api/auth/login` avec le corps `{ email, password }`. Après la réponse, `token()`, `currentUser()` et `isLoggedIn()` sont à jour et le token est enregistré dans `localStorage` (`gpc_token`). | ✅ Réussi : méthode et corps conformes, Signals mis à jour (`isLoggedIn() === true`), token présent dans `localStorage`. |
+| F2 | `auth.service.spec.ts` | `logout()` avec une session ouverte | `token()` et `currentUser()` à `null`, `isLoggedIn()` à `false`, et `gpc_token`/`gpc_user` supprimés de `localStorage`. | ✅ Réussi : Signals remis à zéro et `localStorage` vidé. |
+| F3 | `track.service.spec.ts` | `list(2, 5)` | Un seul `GET /api/tracks?page=2&limit=5`, avec les paramètres `page=2` et `limit=5`. La réponse paginée est transmise telle quelle. | ✅ Réussi : URL, méthode et paramètres conformes, `Page<Track>` reçu avec `page === 2`. |
+| F4 | `track.service.spec.ts` | `delete('track-to-remove-99')` | Un seul `DELETE /api/tracks/track-to-remove-99`, et une réponse `204 No Content` acceptée. | ✅ Réussi : méthode `DELETE` sur la bonne URL, pas d'erreur sur la réponse 204. |
+| F5 | `track.service.spec.ts` | `upload(file, 'Mon Solo Rock')` | `POST /api/tracks` avec `reportProgress: true` et un `FormData` qui contient `title` et `audio`. | ✅ Réussi : `reportProgress === true`, corps de type `FormData`, `title` = « Mon Solo Rock », champ `audio` présent. |
+| F6 | `auth.guard.spec.ts` | Navigation avec un token présent | Le guard retourne `true` et la navigation est autorisée. | ✅ Réussi : valeur `true` retournée. |
+| F7 | `auth.guard.spec.ts` | Navigation sans token | Le guard retourne un `UrlTree` vers `/login`. | ✅ Réussi : `UrlTree` dont `toString()` vaut `/login`. |
+| F8 | `auth.interceptor.spec.ts` | Requête HTTP avec un token présent | L'en-tête `Authorization: Bearer mon-super-jwt` est ajouté à la requête sortante. | ✅ Réussi : en-tête présent avec la bonne valeur. |
+| F9 | `auth.interceptor.spec.ts` | Requête HTTP sans token | Aucun en-tête `Authorization` n'est ajouté. | ✅ Réussi : `headers.has('Authorization') === false`. |
+| F10 | `auth.interceptor.spec.ts` | Réponse `401` sur `/api/users/me` | L'erreur 401 remonte à l'appelant, `authService.logout()` est appelé et le routeur redirige vers `/login`. | ✅ Réussi : `logout` appelé et `navigateByUrl('/login')` déclenché. |
+
+#### Backend : 7 tests, 7 réussis (158 ms, sans MongoDB)
+
+| # | Scénario testé | Résultat attendu | Résultat observé |
+|---|----------------|------------------|------------------|
+| B1 | `GET /api/health` (test existant) | `200` avec `{ status: "ok" }`, sans connexion à MongoDB. | ✅ Réussi : statut 200, `status === "ok"`. |
+| B2 | Schémas Mongoose `User` et `Track` (test existant) | Email mis en minuscules, `Track` valide, `ownerId` référence `User`. | ✅ Réussi : `test@example.com`, titre « Blues », `ref === "User"`. |
+| B3 | `GET /api/users/me` sans en-tête `Authorization` | `401` avec « Authentification requise ». | ✅ Réussi : 401 et message conforme. |
+| B4 | `GET /api/users/me` avec un JWT corrompu | `401` avec « Jeton invalide ou expiré ». | ✅ Réussi : 401 et message conforme. |
+| B5 | `POST /api/tracks` sans token | `401`, l'upload est refusé avant tout traitement du fichier. | ✅ Réussi : statut 401. |
+| B6 | `POST /api/tracks` avec un token valide mais sans fichier | `400` avec « Fichier audio requis ». | ✅ Réussi : 400 et message conforme. |
+| B7 | `POST /api/tracks` avec un fichier `text/plain` | `400` avec « Format audio non accepté ». | ✅ Réussi : 400 et message conforme. |
+
+**Bilan :** 17 tests, 17 réussis, 0 échec. Tous les résultats observés correspondent aux résultats attendus.
+
 ---
 
 ## Réponses aux Questions de Restitution Orale (TP3)
