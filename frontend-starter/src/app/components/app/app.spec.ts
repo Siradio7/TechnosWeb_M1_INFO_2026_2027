@@ -8,6 +8,7 @@ import { PlayerService } from '../../shared/services/player.service';
 import { User } from '../../shared/models/user.model';
 import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcuts.service';
 import { MediaSessionService } from '../../shared/services/media-session.service';
+import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 
 describe('AppComponent (F2)', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -128,5 +129,21 @@ describe('AppComponent (F2)', () => {
     await render();
     expect(link()).toBeDefined();
     expect(link()!.getAttribute('href')).toBe('/effects');
+  });
+
+  it('instancie EffectsRackService au démarrage (pédalier et égaliseur persistés appliqués sans ouvrir la page Effets)', () => {
+    TestBed.resetTestingModule();
+    const rack = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: PlayerService, useValue: player },
+        { provide: EffectsRackService, useFactory: () => (rack(), {}) },
+      ],
+    });
+    TestBed.createComponent(AppComponent);
+    expect(rack).toHaveBeenCalledTimes(1);
   });
 });

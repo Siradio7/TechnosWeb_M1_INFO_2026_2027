@@ -1,0 +1,47 @@
+<section aria-labelledby="rack-title">
+  <h2 id="rack-title">Pédalier</h2>
+  <p class="hint">Ordre du signal : Égaliseur → effets de haut en bas → sortie. Faites glisser une poignée ou utilisez les boutons pour réordonner.</p>
+
+  <div class="controls">
+    <label for="rack-add">Effet</label>
+    <select id="rack-add" [value]="selected()" (change)="onSelect($event)">
+      @for (opt of options; track opt.kind) {
+        <option [value]="opt.kind">{{ opt.label }}</option>
+      }
+    </select>
+    <button type="button" [disabled]="full()" (click)="addSelected()" aria-describedby="rack-limit">Ajouter</button>
+    <button type="button" [disabled]="rack.slots().length === 0" (click)="rack.clear()">Tout retirer</button>
+  </div>
+  <p id="rack-limit" class="limit" aria-live="polite">
+    @if (full()) {
+      Limite atteinte : {{ maxSlots }} effets maximum. Retirez-en un pour en ajouter un autre.
+    } @else {
+      {{ rack.slots().length }} / {{ maxSlots }} effets.
+    }
+  </p>
+
+  <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+
+  @if (rack.slots().length === 0) {
+    <p class="empty">La chaîne est vide : ajoutez un effet pour commencer.</p>
+  } @else {
+    <ol class="list" cdkDropList [cdkDropListData]="rack.slots()" (cdkDropListDropped)="drop($event)">
+      @for (slot of rack.slots(); track slot.uid; let i = $index) {
+        <li cdkDrag class="item">
+          <span class="handle" cdkDragHandle aria-hidden="true" title="Glisser pour déplacer">⠿</span>
+          <app-effect-slot
+            [slot]="slot"
+            [index]="i"
+            [count]="rack.slots().length"
+            (enabledChange)="rack.setEnabled(slot.uid, $event)"
+            (mixChange)="rack.setMix(slot.uid, $event)"
+            (paramChange)="rack.setParam(slot.uid, $event.key, $event.value)"
+            (remove)="rack.remove(slot.uid)"
+            (moveUp)="moveSlot(i, -1)"
+            (moveDown)="moveSlot(i, 1)"
+          />
+        </li>
+      }
+    </ol>
+  }
+</section>

@@ -437,3 +437,24 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - `computeBars()` produisait des `NaN` avec une fréquence minimale de 0 Hz. La fonction vérifie maintenant ses bornes.
   - Le signal du vu-mètre était modifié à chaque image (60 Hz), ce qui relançait la détection de changements d'Angular à ce rythme. Il est maintenant limité à 10 Hz, et à 4 Hz avec `prefers-reduced-motion`.
 * **Vérifications :** 53 tests ajoutés. Frontend : 342 tests sur 342 réussis, et `ng build` réussit.
+
+## F6 — Pédalier d'effets (compresseur, écho, distorsion)
+
+* **Objectif :** une chaîne d'effets que l'utilisateur peut composer, régler et réordonner, avec l'égaliseur en tête.
+* **Modifications apportées :**
+  - `shared/audio/effects/mixable-effect.ts` : une classe abstraite commune à ces effets.
+    - Le signal d'entrée passe à la fois par un chemin sans traitement (dry) et par un chemin traité (wet). Les deux sont mélangés à puissance constante : dry = cos(m·π/2), wet = sin(m·π/2).
+    - En mode désactivé (bypass), les réglages sont conservés. Les paramètres sont bornés (`clampParam`) et `dispose()` libère tous les nœuds.
+  - `compressor.effect.ts` : `DynamicsCompressorNode` suivi d'un gain de rattrapage.
+  - `delay.effect.ts` : `DelayNode` avec une boucle de rétroaction delay → passe-bas → gain. La rétroaction est plafonnée à 0,95 pour ne jamais diverger.
+  - `distortion.effect.ts` : `WaveShaperNode` en suréchantillonnage `4x`, avec une courbe `makeDistortionCurve()` (fonction impaire bornée dans [−1, 1]), puis un passe-bas et un niveau de sortie.
+  - `effect-registry.ts` : un registre des effets (fabrique, paramètres, mix par défaut).
+  - `shared/audio/effects-rack.service.ts` : jusqu'à 8 effets, sauvegardés et validés dans `localStorage`.
+    - La chaîne du moteur est assemblée dans l'ordre égaliseur → effets.
+    - Un réglage modifie l'instance existante sans recâbler le graphe. Toutes les instances sont recréées à chaque nouveau contexte audio.
+  - `equalizer.service.ts` n'appelle plus `setEffects` et expose son effet sous forme de signal. Le pédalier est instancié au démarrage de l'application, pour que les réglages sauvegardés s'appliquent sans visiter la page Effets.
+  - `components/effect-slot/` et `components/effects-rack/` : glisser-déposer avec le CDK, boutons Monter/Descendre comme alternative au clavier, et une limite de 8 effets annoncée aux lecteurs d'écran.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - `getParam()` renvoyait une fonction pour une clé héritée d'`Object`, comme `toString`.
+  - Le focus était perdu quand le bouton Monter ou Descendre se désactivait en bout de liste. Le focus passe maintenant sur le bouton opposé, et le nouvel ordre est annoncé avec `aria-live`.
+* **Vérifications :** 121 tests ajoutés, et les tests de l'égaliseur ont été adaptés à la nouvelle conception. Frontend : 463 tests sur 463 réussis, et `ng build` réussit.

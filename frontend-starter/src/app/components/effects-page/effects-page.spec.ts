@@ -53,4 +53,16 @@ describe('EffectsPageComponent', () => {
     // déclarée avant le joker
     expect(routes.indexOf(route!)).toBeLessThan(routes.findIndex((r) => r.path === '**'));
   });
+
+  it("affiche le pédalier sous l'égaliseur", async () => {
+    const fixture = TestBed.createComponent(EffectsPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+    const rack = el.querySelector('app-effects-rack');
+    const eq = el.querySelector('app-equalizer-panel');
+    expect(rack).not.toBeNull();
+    expect(rack!.textContent).toContain('Pédalier');
+    expect(eq!.compareDocumentPosition(rack!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

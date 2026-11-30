@@ -4,6 +4,7 @@ import { AuthService } from '../../shared/services/auth.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcuts.service';
 import { MediaSessionService } from '../../shared/services/media-session.service';
+import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { PlayerBarComponent } from '../player-bar/player-bar';
 
 /**
@@ -22,6 +23,8 @@ export class AppComponent {
   private readonly player = inject(PlayerService);
   private readonly shortcuts = inject(KeyboardShortcutsService);
   private readonly mediaSession = inject(MediaSessionService);
+  /** Injecté au démarrage pour appliquer l'égaliseur et le pédalier persistés sans ouvrir la page Effets. */
+  private readonly effectsRack = inject(EffectsRackService);
 
   /** Déconnecte l'utilisateur, nettoie l'état local et redirige vers /login. */
   logout(): void {

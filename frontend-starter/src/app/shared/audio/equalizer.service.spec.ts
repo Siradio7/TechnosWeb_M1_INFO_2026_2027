@@ -15,7 +15,8 @@ describe('EqualizerService', () => {
 
   const create = () => TestBed.inject(EqualizerService);
   const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null');
-  const currentEq = () => engine.effects()[0] as EqualizerEffect | undefined;
+  // La chaîne du moteur est assemblée par EffectsRackService (F6) : on lit l'instance exposée par le service.
+  const currentEq = () => TestBed.inject(EqualizerService).effect() ?? undefined;
   const filtersOf = (ctx: unknown) =>
     (ctx as FakeAudioContext).createdNodes.filter((n) => n instanceof FakeBiquadFilterNode) as FakeBiquadFilterNode[];
 
@@ -150,12 +151,27 @@ describe('EqualizerService', () => {
 
   describe('raccord au moteur audio', () => {
     it("ne crée pas d'effet tant que le moteur n'est pas démarré", () => {
-      create();
+      const eq = create();
       TestBed.tick();
+      expect(eq.effect()).toBeNull();
       expect(engine.effects()).toEqual([]);
     });
 
-    it("crée un EqualizerEffect et l'insère dans la chaîne quand le moteur démarre", async () => {
+    it("n'appelle jamais engine.setEffects (la chaîne est assemblée par le pédalier)", async () => {
+      const spy = vi.spyOn(engine, 'setEffects');
+      const eq = create();
+      await engine.ensureStarted();
+      TestBed.tick();
+      eq.setGain(0, 3);
+      eq.setEnabled(false);
+      await engine.close();
+      await engine.ensureStarted();
+      TestBed.tick();
+      expect(eq.effect()).toBeInstanceOf(EqualizerEffect);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('crée un EqualizerEffect sur le contexte du moteur quand celui-ci démarre et l\'expose via effect()', async () => {
       const eq = create();
       eq.applyPreset('bass');
       TestBed.tick();
@@ -163,13 +179,11 @@ describe('EqualizerService', () => {
       TestBed.tick();
       const fx = currentEq();
       expect(fx).toBeInstanceOf(EqualizerEffect);
-      expect(engine.effects()).toHaveLength(1);
       expect(fx!.gains).toEqual(EQ_PRESETS.bass.gains);
-      // inputBus → eq.input, eq.output → masterGain
-      expect((engine.inputBus as unknown as FakeGainNode).connections).toEqual([fx!.input]);
-      expect((fx!.output as unknown as FakeGainNode).connections).toEqual([engine.masterGain]);
+      expect((fx!.input as unknown as FakeGainNode).context).toBe(engine.context);
       // filtres réellement créés dans le contexte du moteur
       expect(filtersOf(engine.context)).toHaveLength(10);
+      // Le raccord inputBus → égaliseur → masterGain est vérifié dans effects-rack.service.spec.ts.
     });
 
     it('branche aussi l\'égaliseur si le moteur a démarré AVANT l\'instanciation du service', async () => {
@@ -256,7 +270,8 @@ describe('EqualizerService', () => {
       expect(dispose).toHaveBeenCalledTimes(1);
       expect(newFx.gains[1]).toBe(5);
       expect(filtersOf(engine.context)).toHaveLength(10);
-      expect((engine.inputBus as unknown as FakeGainNode).connections).toEqual([newFx.input]);
+      expect((newFx.input as unknown as FakeGainNode).context).toBe(engine.context);
+      // Le recâblage inputBus → nouvel égaliseur est vérifié dans effects-rack.service.spec.ts.
     });
 
     it('close() puis ensureStarted() dans la même tâche (sans tick intermédiaire) recrée l\'effet', async () => {
@@ -282,6 +297,7 @@ describe('EqualizerService', () => {
       TestBed.tick();
       expect(engine.state()).toBe('running');
       expect(currentEq()).toBeInstanceOf(EqualizerEffect);
+      expect((currentEq()!.input as unknown as FakeGainNode).context).toBe(engine.context);
     });
   });
 });

@@ -28,12 +28,16 @@ export class EqualizerService implements OnDestroy {
   /** Égaliseur actif (sinon bypass). */
   readonly enabled = this._enabled.asReadonly();
 
+  private readonly _effect = signal<EqualizerEffect | null>(null);
+  /** Instance courante de l'égaliseur (null tant qu'aucun contexte audio n'existe). */
+  readonly effect = this._effect.asReadonly();
+
   private eq: EqualizerEffect | null = null;
   private eqContext: BaseAudioContext | null = null;
 
   constructor() {
     this.load();
-    // F6 remplacera ce raccordement direct au moteur par le pédalier d'effets.
+    // L'égaliseur est (re)créé pour chaque contexte ; c'est le pédalier (EffectsRackService) qui assemble la chaîne, égaliseur en tête.
     effect(() => {
       const state = this.engine.state();
       // `context` n'est pas un signal : `generation` signale un nouveau contexte même si l'état reste 'running'.
@@ -49,7 +53,7 @@ export class EqualizerService implements OnDestroy {
         this.eq?.dispose();
         this.eq = eq;
         this.eqContext = ctx;
-        this.engine.setEffects([eq]);
+        this._effect.set(eq);
       });
     });
   }
@@ -92,6 +96,7 @@ export class EqualizerService implements OnDestroy {
     this.eq?.dispose();
     this.eq = null;
     this.eqContext = null;
+    this._effect.set(null);
   }
 
   private load(): void {

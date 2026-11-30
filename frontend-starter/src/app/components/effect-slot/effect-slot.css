@@ -1,0 +1,15 @@
+:host { display: block; }
+.slot { border: 1px solid currentColor; border-radius: 6px; padding: 0.75rem; background: inherit; }
+.slot.disabled .param { opacity: 0.6; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.head h3 { margin: 0; font-size: 1rem; }
+.switch { display: inline-flex; align-items: center; gap: 0.4rem; }
+.param { display: grid; grid-template-columns: 10rem 1fr 6rem; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.param output { font-variant-numeric: tabular-nums; text-align: right; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+input:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .param { grid-template-columns: 1fr auto; }
+  .param input { grid-column: 1 / -1; grid-row: 2; }
+}

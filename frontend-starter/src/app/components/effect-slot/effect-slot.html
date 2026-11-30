@@ -1,0 +1,59 @@
+@let s = slot();
+@let id = s.uid;
+<article class="slot" [class.disabled]="!s.enabled" [attr.aria-label]="label()">
+  <header class="head">
+    <h3>{{ index() + 1 }}. {{ label() }}</h3>
+    <label class="switch">
+      <input type="checkbox" [checked]="s.enabled" (change)="onEnabled($event)" [attr.aria-label]="'Activer ' + label()" />
+      Activé
+    </label>
+  </header>
+
+  <div class="param">
+    <label [for]="id + '-mix'">Mix (dry/wet)</label>
+    <input
+      [id]="id + '-mix'"
+      type="range"
+      min="0"
+      max="100"
+      step="1"
+      [value]="mixPercent()"
+      [attr.aria-valuetext]="mixPercent() + ' %'"
+      (input)="onMix($event)"
+    />
+    <output [for]="id + '-mix'">{{ mixPercent() }} %</output>
+  </div>
+
+  @for (def of paramDefs(); track def.key) {
+    <div class="param">
+      <label [for]="id + '-' + def.key">{{ def.label }}</label>
+      <input
+        [id]="id + '-' + def.key"
+        type="range"
+        [min]="def.min"
+        [max]="def.max"
+        [step]="def.step"
+        [value]="paramValue(def)"
+        [attr.aria-valuetext]="formatParam(def)"
+        (input)="onParam(def, $event)"
+      />
+      <output [for]="id + '-' + def.key">{{ formatParam(def) }}</output>
+    </div>
+  }
+
+  <div class="actions">
+    <button type="button" data-move="up" [disabled]="index() === 0" [attr.aria-label]="'Monter ' + label()" (click)="moveUp.emit()">
+      Monter
+    </button>
+    <button
+      type="button"
+      [disabled]="index() >= count() - 1"
+      [attr.aria-label]="'Descendre ' + label()"
+      data-move="down"
+      (click)="moveDown.emit()"
+    >
+      Descendre
+    </button>
+    <button type="button" [attr.aria-label]="'Retirer ' + label()" (click)="remove.emit()">Retirer</button>
+  </div>
+</article>
