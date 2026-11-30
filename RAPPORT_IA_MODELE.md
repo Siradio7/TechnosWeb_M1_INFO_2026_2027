@@ -173,4 +173,138 @@ Pour sécuriser l'accès, l'application doit :
 * **Pourquoi révoquer l'URL créée par `URL.createObjectURL` ?**
   Chaque appel à `URL.createObjectURL(blob)` crée un lien interne dans la table mémoire du navigateur empêchant le ramasse-miettes (*Garbage Collector*) de libérer les octets du `Blob`. Si l'on ne révoque pas ces URLs via `URL.revokeObjectURL()`, chaque morceau écouté reste définitivement en mémoire vive jusqu'à la fermeture de l'onglet, causant une fuite de mémoire (*memory leak*) importante.
 
+---
+
+# Rapport d'usage de l'IA - TP3
+
+Ce document retrace les missions réalisées lors du TP3 (Fiabilisation et enrichissement du frontend) avec l'assistance de l'IA, conformément aux consignes de `SUJET_ETUDIANT_TP3.md`.
+
+---
+
+## Mission 5 — Suppression d'une Piste Sécurisée et Notifications
+
+* **Objectif :**
+  - Fiabiliser la suppression de morceaux via `DELETE /api/tracks/:id`.
+  - Empêcher les doubles clics / requêtes concurrentes avec un état de suppression réactif.
+  - Informer l'utilisateur par des messages contextuels avec le composant officiel Angular Material `MatSnackBar`.
+  - Mettre à jour immédiatement la pagination et gérer le cas où la piste n'existe plus (HTTP 404) ou n'appartient pas à l'utilisateur.
+* **Modifications apportées :**
+  - `frontend-starter/src/main.ts` : ajout de `provideAnimationsAsync()` pour animer les composants Angular Material.
+  - `frontend-starter/src/styles.css` : importation du thème Material `azure-blue.css` et classes personnalisées `--mat-snack-bar-button-color` pour `.snackbar-success` et `.snackbar-error`.
+  - `frontend-starter/src/app/components/tracks-page/tracks-page.ts` :
+    - Injection de `MatSnackBar`.
+    - Ajout du Signal `deletingTrackId = signal<string | null>(null)`.
+    - Méthode `deleteTrack()` : verrouillage anti-rebond, confirmation utilisateur, arrêt immédiat du lecteur audio si la piste en écoute est supprimée, affichage d'un SnackBar de succès ou d'erreur (avec gestion spécifique du 404 réactualisant la liste), et retour automatique à la page précédente si le dernier élément d'une page > 1 est supprimé.
+  - `frontend-starter/src/app/components/tracks-page/tracks-page.html` :
+    - Bouton suppression désactivé pendant toute opération (`deletingTrackId() !== null`).
+    - Indicateur visuel `⏳` sur la piste en cours de suppression.
+* **Vérifications :**
+  - Suppression confirmée : retour HTTP 204, notification SnackBar verte, rafraîchissement automatique de la liste.
+  - Cas d'erreur simulé (404) : notification SnackBar rouge et rechargement de la bibliothèque.
+
+---
+
+## Mission 6 — Progression de l'Upload en Temps Réel
+
+* **Objectif :**
+  - Remplacer l'indicateur binaire d'upload par un suivi continu de progression (0 à 100%).
+  - Distinguer les 4 états réglementaires : absence d'envoi, envoi en cours avec pourcentage, succès, échec.
+  - Verrouiller tous les contrôles (champ titre, input fichier, bouton d'envoi) pendant le transfert.
+* **Modifications apportées :**
+  - `frontend-starter/src/app/shared/services/track.service.ts` :
+    - Méthode `upload(file, title)` configurée avec `{ reportProgress: true, observe: 'events' }` renvoyant un `Observable<HttpEvent<Track>>`.
+  - `frontend-starter/src/app/components/tracks-page/tracks-page.ts` :
+    - Ajout du Signal `uploadProgress = signal<number | null>(null)`.
+    - Traitement des événements `HttpEventType.UploadProgress` (calcul du pourcentage `Math.round(100 * loaded / total)`) et `HttpEventType.Response` (finalisation, reset du formulaire, SnackBar de succès).
+  - `frontend-starter/src/app/components/tracks-page/tracks-page.html` :
+    - Bloc visuel `@if (uploading())` avec barre de progression `<div class="progress-bar">` dynamique et libellé de pourcentage.
+    - Désactivation des entrées `[disabled]="uploading()"`.
+  - `frontend-starter/src/app/components/tracks-page/tracks-page.css` :
+    - Styles de la barre de progression dégradée verte avec transition fluide CSS.
+* **Vérifications :**
+  - Les contrôles sont rigoureusement bloqués pendant le transfert.
+  - Le pourcentage évolue de 0% à 100% avant la réponse JSON finale 201.
+
+---
+
+## Mission 7 — Tests Automatisés (Frontend & Backend)
+
+### 1. Tests Frontend (Vitest & Angular Testbed)
+Une suite complète de **10 tests unitaires** a été mise en place avec `HttpTestingController` sans aucune dépendance envers un backend ou MongoDB :
+* `frontend-starter/src/app/shared/services/auth.service.spec.ts` (2 tests) :
+  - Vérification de l'appel `POST /api/auth/login` avec les champs JSON attendus et mise à jour des Signals `token`, `currentUser` et `isLoggedIn`.
+  - Vérification du nettoyage du `localStorage` et des Signals lors de `logout()`.
+* `frontend-starter/src/app/shared/services/track.service.spec.ts` (3 tests) :
+  - Vérification de l'appel `GET /api/tracks` avec passage des paramètres d'URL `page` et `limit`.
+  - Vérification de l'appel `DELETE /api/tracks/:id`.
+  - Vérification de l'upload multipart `POST /api/tracks` avec `reportProgress: true` et envoi de l'objet `FormData`.
+* `frontend-starter/src/app/shared/guards/auth.guard.spec.ts` (2 tests) :
+  - Autorisation de navigation si un token valide existe.
+  - Redirection automatique (`UrlTree` vers `/login`) si l'utilisateur n'est pas authentifié.
+* `frontend-starter/src/app/shared/interceptors/auth.interceptor.spec.ts` (3 tests) :
+  - Ajout de l'en-tête `Authorization: Bearer <token>` sur les requêtes sortantes.
+  - Absence d'en-tête `Authorization` si aucun token n'est stocké.
+  - Interception des erreurs `401 Unauthorized` sur route protégée avec déclenchement de `authService.logout()` et redirection vers `/login`.
+
+**Résultat d'exécution :** `10 passed (10)` en 290 ms.
+
+### 2. Tests Backend (`backend/test/api.test.js`)
+Enrichissement de la suite de tests Node.js native (`node --test`) avec **5 nouveaux tests de sécurité et de contrat** :
+* Rejet avec code `401` pour une requête protégée sans en-tête `Authorization`.
+* Rejet avec code `401` pour une requête avec un jeton JWT malformé ou corrompu.
+* Rejet avec code `401` pour un upload `/api/tracks` sans token.
+* Rejet avec code `400` (« Fichier audio requis ») pour un upload sans fichier.
+* Rejet avec code `400` (« Format audio non accepté ») pour un upload d'un fichier text/plain.
+
+**Résultat d'exécution :** `7 passed (7)` en 155 ms sans dépendance à MongoDB.
+
+---
+
+## Réponses aux Questions de Restitution Orale (TP3)
+
+### 1. Pourquoi la suppression passe-t-elle par un service ?
+La suppression passe par `TrackService` pour respecter le principe de **séparation des responsabilités** (*Separation of Concerns*) :
+* Le composant (`TracksPageComponent`) ne doit gérer que l'interface utilisateur, la réactivité et les interactions visuelles.
+* Le service centralise les détails techniques du protocole HTTP (URL de l'API, méthode `DELETE`, format des réponses).
+* Cela permet également de **tester** le composant et le service isolément sans dupliquer de code.
+
+### 2. Comment le backend protège-t-il la suppression ?
+La protection s'opère en deux couches distinctes dans `backend/src/app.js` :
+1. **Couche d'authentification :** Le middleware `auth` vérifie la validité cryptographique et la date d'expiration du JWT transmis dans l'en-tête `Authorization: Bearer <token>` et injecte l'identifiant de l'utilisateur dans `req.auth.sub`.
+2. **Couche d'autorisation et propriété :** La requête Mongoose applique un double filtre strict :
+   `Track.findOneAndDelete({ _id: req.params.id, ownerId: req.auth.sub })`.
+   Si un utilisateur tente de supprimer une piste qui ne lui appartient pas (ou inexistante), aucune ligne n'est supprimée et le serveur renvoie une erreur `404 Piste inconnue`.
+
+### 3. Comment Angular calcule-t-il le pourcentage d'upload ?
+Dans `TracksPageComponent.upload()`, l'Observable de `HttpClient` configuré avec `{ reportProgress: true, observe: 'events' }` émet des événements de type `HttpEventType.UploadProgress`.
+Angular extrait :
+* `event.loaded` : nombre d'octets déjà envoyés au serveur ;
+* `event.total` : taille totale du fichier en octets.
+Le pourcentage est calculé avec la formule :
+$$\text{pourcentage} = \text{Math.round}\left(\frac{100 \times \text{event.loaded}}{\text{event.total}}\right)$$
+
+### 4. Pourquoi les tests HTTP n'ont-ils pas besoin de MongoDB ?
+Les tests HTTP frontend s'exécutent avec `HttpTestingController` (`@angular/common/http/testing`). Ce module intercepte les requêtes réseau émises par `HttpClient` directement en mémoire vive du navigateur/Node.js et permet au testeur de simuler (*mocker*) les réponses du serveur (via `req.flush()`) ou les erreurs (via `req.error()`). Le réseau physique n'est jamais sollicité, ce qui garantit des tests ultra-rapides, déterministes et indépendants de l'infrastructure de base de données.
+
+### 5. Que vérifie un test d'intercepteur ou de guard ?
+* **Un test de Guard (`authGuard`) :** Vérifie la décision d'accès à une route en fonction de l'état applicatif. Il confirme qu'un booléen `true` est renvoyé si l'utilisateur est authentifié, ou qu'un arbre de redirection (`UrlTree('/login')`) est produit dans le cas contraire.
+* **Un test d'Intercepteur (`authInterceptor`) :** Vérifie la transformation des requêtes HTTP sortantes (clonage et injection de l'en-tête `Authorization: Bearer`) ainsi que la capture globale des erreurs réseau (détection du code 401 pour forcer la déconnexion et la redirection).
+
+### 6. Quelle différence existe-t-il entre un test unitaire et un test d'intégration ?
+* **Test unitaire :** Isole la plus petite unité de code possible (une fonction, une méthode de service, un guard) en remplaçant toutes ses dépendances externes par des doublures (*mocks* ou *spies*).
+* **Test d'intégration :** Vérifie la collaboration entre plusieurs modules ou couches logicielles (par exemple, un composant avec son template et son service réel, ou l'API Express connectée à sa base MongoDB réelle).
+
+### 7. Pourquoi un upload avec progression ne se traite-t-il pas comme une requête HTTP émettant uniquement une réponse finale ?
+Une requête HTTP classique renvoie une réponse unique : l'Observable Angular émet **une seule valeur** (le corps JSON de la réponse) puis se termine (`complete`).
+À l'inverse, avec `reportProgress: true` et `observe: 'events'`, le flux réseau émet **de multiples valeurs séquentielles** au fil du temps :
+1. `HttpEventType.Sent` au départ de la requête.
+2. Une série de `HttpEventType.UploadProgress` à chaque paquet d'octets transféré.
+3. `HttpEventType.Response` uniquement à la fin du transfert lorsque le serveur a validé et répondu.
+L'application doit donc réagir à chaque émission intermédiaire pour mettre à jour la jauge graphique avant de traiter le résultat final.
+
+### 8. Pourquoi le guard Angular et l'interface ne suffisent-ils pas à sécuriser la suppression ?
+Le code frontend (guard Angular, masquage de boutons, validation de formulaires) s'exécute sur la machine de l'utilisateur. N'importe quel client peut être inspecté, contourné ou court-circuité (via les DevTools, une console JavaScript, ou des outils comme `curl` et Postman).
+Seul le **backend** fait autorité : c'est lui qui contrôle cryptographiquement la signature du token JWT et refuse l'opération si le document en base de données n'appartient pas au demandeur.
+
+
 
