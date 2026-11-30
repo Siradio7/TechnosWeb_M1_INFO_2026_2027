@@ -473,3 +473,17 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Un recalcul programmé pouvait encore s'exécuter après la fermeture du contexte audio.
   - `channels: NaN` produisait une réponse sans aucun canal.
 * **Vérifications :** 82 tests ajoutés et 4 tests existants adaptés à l'ajout d'un 4e effet. Frontend : 545 tests sur 545 réussis, et `ng build` réussit.
+
+## F8 — Effets de modulation (chorus, flanger, phaser, trémolo)
+
+* **Objectif :** ajouter les effets fondés sur un oscillateur basse fréquence (LFO) qui fait varier un `AudioParam` dans le temps.
+* **Modifications apportées :**
+  - `shared/audio/effects/lfo.ts` : la classe `Lfo`, un `OscillatorNode` suivi d'un `GainNode` (profondeur). Son signal s'ajoute à la valeur de base du paramètre ciblé. L'oscillateur est démarré à la construction et arrêté par `dispose()`.
+  - `chorus.effect.ts` : un `DelayNode` de 10 à 50 ms dont le retard est modulé.
+  - `flanger.effect.ts` : un retard très court modulé, avec une boucle de rétroaction delay → gain → delay.
+  - `phaser.effect.ts` : 6 filtres `allpass` en série, modulés ensemble, avec une rétroaction qui passe par un `DelayNode`.
+  - `tremolo.effect.ts` : un gain qui oscille entre 1 − profondeur et 1.
+  - Pour le chorus, le flanger et le phaser, la profondeur effective est bornée pour que le retard ou la fréquence ne deviennent jamais négatifs.
+  - `effect-registry.ts` : 8 effets au total, avec 2 presets par effet de modulation.
+* **Limite de la Web Audio API, signalée par le sous-agent de test puis prise en compte :** un `DelayNode` placé dans un cycle ne descend pas sous un bloc de rendu (128 échantillons, ≈ 2,9 ms). La plage de retard du flanger passe donc à 3–12 ms, et la profondeur effective est calculée pour que le retard instantané reste au-dessus de cette limite, qui dépend de la fréquence d'échantillonnage.
+* **Vérifications :** 85 tests ajoutés, dont la topologie réelle (LFO branché sur le bon paramètre, boucles qui contiennent un `DelayNode`) et les combinaisons extrêmes de réglages. Frontend : 636 tests sur 636 réussis, et `ng build` réussit.

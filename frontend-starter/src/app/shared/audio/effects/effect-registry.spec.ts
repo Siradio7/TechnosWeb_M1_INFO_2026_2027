@@ -4,19 +4,45 @@ import { CompressorEffect } from './compressor.effect';
 import { DelayEffect } from './delay.effect';
 import { DistortionEffect } from './distortion.effect';
 import { ReverbEffect } from './reverb.effect';
+import { ChorusEffect } from './chorus.effect';
+import { FlangerEffect } from './flanger.effect';
+import { PhaserEffect } from './phaser.effect';
+import { TremoloEffect } from './tremolo.effect';
 import { FakeAudioContext } from '../../testing/fake-audio-context';
 
 describe('EFFECT_REGISTRY', () => {
   it('une entrée par kind, dans RACK_EFFECT_KINDS', () => {
-    expect(Object.keys(EFFECT_REGISTRY).sort()).toEqual(['compressor', 'delay', 'distortion', 'reverb']);
-    expect(RACK_EFFECT_KINDS).toEqual(['compressor', 'delay', 'reverb', 'distortion']);
-    expect(new Set(RACK_EFFECT_KINDS).size).toBe(4);
+    expect(Object.keys(EFFECT_REGISTRY).sort()).toEqual([
+      'chorus',
+      'compressor',
+      'delay',
+      'distortion',
+      'flanger',
+      'phaser',
+      'reverb',
+      'tremolo',
+    ]);
+    expect(RACK_EFFECT_KINDS).toEqual([
+      'compressor',
+      'delay',
+      'reverb',
+      'chorus',
+      'flanger',
+      'phaser',
+      'tremolo',
+      'distortion',
+    ]);
+    expect(new Set(RACK_EFFECT_KINDS).size).toBe(8);
   });
 
   it.each([
     ['compressor', CompressorEffect],
     ['delay', DelayEffect],
     ['reverb', ReverbEffect],
+    ['chorus', ChorusEffect],
+    ['flanger', FlangerEffect],
+    ['phaser', PhaserEffect],
+    ['tremolo', TremoloEffect],
     ['distortion', DistortionEffect],
   ] as const)('%s : create renvoie le bon type, cohérent avec paramDefs/defaultMix/label', (kind, cls) => {
     const entry = EFFECT_REGISTRY[kind];
@@ -80,5 +106,19 @@ describe('EFFECT_REGISTRY', () => {
     for (const k of ['compressor', 'delay', 'distortion'] as const) {
       expect(EFFECT_REGISTRY[k].presets ?? []).toEqual([]);
     }
+  });
+
+  it.each([
+    ['chorus', ['light', 'thick'], ['Léger', 'Épais']],
+    ['flanger', ['jet', 'metallic'], ['Jet', 'Métallique']],
+    ['phaser', ['slow', 'fast'], ['Lent', 'Rapide']],
+    ['tremolo', ['soft', 'helicopter'], ['Doux', 'Hélicoptère']],
+  ] as const)('%s : presets attendus, couvrant tous les paramètres', (kind, names, labels) => {
+    const entry = EFFECT_REGISTRY[kind];
+    const presets = entry.presets ?? [];
+    expect(presets.map((p) => p.name)).toEqual(names);
+    expect(presets.map((p) => p.label)).toEqual(labels);
+    const keys = entry.paramDefs.map((d) => d.key).sort();
+    for (const p of presets) expect(Object.keys(p.params).sort()).toEqual(keys);
   });
 });

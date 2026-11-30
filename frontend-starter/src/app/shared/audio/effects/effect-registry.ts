@@ -1,9 +1,13 @@
+import { CHORUS_DEFAULT_MIX, CHORUS_PARAMS, ChorusEffect } from './chorus.effect';
 import { COMPRESSOR_DEFAULT_MIX, COMPRESSOR_PARAMS, CompressorEffect } from './compressor.effect';
 import { DELAY_DEFAULT_MIX, DELAY_PARAMS, DelayEffect } from './delay.effect';
 import { DISTORTION_DEFAULT_MIX, DISTORTION_PARAMS, DistortionEffect } from './distortion.effect';
 import { EffectParamDef } from './effect-param';
+import { FLANGER_DEFAULT_MIX, FLANGER_PARAMS, FlangerEffect } from './flanger.effect';
+import { PHASER_DEFAULT_MIX, PHASER_PARAMS, PhaserEffect } from './phaser.effect';
 import { REVERB_DEFAULT_MIX, REVERB_PARAMS, ReverbEffect } from './reverb.effect';
 import { RackEffect, RackEffectKind } from './rack-effect';
+import { TREMOLO_DEFAULT_MIX, TREMOLO_PARAMS, TremoloEffect } from './tremolo.effect';
 
 /** Préréglage d'un effet : valeurs de paramètres nommées. */
 export interface EffectPreset {
@@ -48,6 +52,46 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
       { name: 'plate', label: 'Plate', params: { duration: 2.5, decay: 5, preDelay: 0, tone: 12000 } },
     ],
   },
+  chorus: {
+    label: 'Chorus',
+    create: (ctx) => new ChorusEffect(ctx),
+    paramDefs: CHORUS_PARAMS,
+    defaultMix: CHORUS_DEFAULT_MIX,
+    presets: [
+      { name: 'light', label: 'Léger', params: { rate: 0.8, depth: 0.002, delay: 0.02 } },
+      { name: 'thick', label: 'Épais', params: { rate: 1.5, depth: 0.006, delay: 0.035 } },
+    ],
+  },
+  flanger: {
+    label: 'Flanger',
+    create: (ctx) => new FlangerEffect(ctx),
+    paramDefs: FLANGER_PARAMS,
+    defaultMix: FLANGER_DEFAULT_MIX,
+    presets: [
+      { name: 'jet', label: 'Jet', params: { rate: 0.15, depth: 0.003, delay: 0.007, feedback: 0.7 } },
+      { name: 'metallic', label: 'Métallique', params: { rate: 0.8, depth: 0.0012, delay: 0.0045, feedback: 0.85 } },
+    ],
+  },
+  phaser: {
+    label: 'Phaser',
+    create: (ctx) => new PhaserEffect(ctx),
+    paramDefs: PHASER_PARAMS,
+    defaultMix: PHASER_DEFAULT_MIX,
+    presets: [
+      { name: 'slow', label: 'Lent', params: { rate: 0.2, depth: 1000, frequency: 1200, feedback: 0.4 } },
+      { name: 'fast', label: 'Rapide', params: { rate: 2.5, depth: 600, frequency: 900, feedback: 0.2 } },
+    ],
+  },
+  tremolo: {
+    label: 'Trémolo',
+    create: (ctx) => new TremoloEffect(ctx),
+    paramDefs: TREMOLO_PARAMS,
+    defaultMix: TREMOLO_DEFAULT_MIX,
+    presets: [
+      { name: 'soft', label: 'Doux', params: { rate: 3, depth: 0.3 } },
+      { name: 'helicopter', label: 'Hélicoptère', params: { rate: 12, depth: 1 } },
+    ],
+  },
   distortion: {
     label: 'Distorsion',
     create: (ctx) => new DistortionEffect(ctx),
@@ -57,4 +101,13 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
 };
 
 /** Liste ordonnée des types d'effets. */
-export const RACK_EFFECT_KINDS: readonly RackEffectKind[] = ['compressor', 'delay', 'reverb', 'distortion'];
+export const RACK_EFFECT_KINDS: readonly RackEffectKind[] = [
+  'compressor',
+  'delay',
+  'reverb',
+  'chorus',
+  'flanger',
+  'phaser',
+  'tremolo',
+  'distortion',
+];

@@ -565,6 +565,28 @@ describe('EffectsRackService', () => {
       },
     );
 
+    it.each([
+      ['chorus', 'light'],
+      ['chorus', 'thick'],
+      ['flanger', 'jet'],
+      ['flanger', 'metallic'],
+      ['phaser', 'slow'],
+      ['phaser', 'fast'],
+      ['tremolo', 'soft'],
+      ['tremolo', 'helicopter'],
+    ] as const)('effets de modulation : %s / %s appliqué au slot et à l\'instance audio', async (kind, name) => {
+      const rack = create();
+      rack.add(kind);
+      await start();
+      const uid = rack.slots()[0].uid;
+      rack.applyPreset(uid, name);
+      const expected = EFFECT_REGISTRY[kind].presets!.find((p) => p.name === name)!.params;
+      expect(rack.slots()[0].params).toEqual(expected);
+      const [inst] = rackEffects();
+      expect(inst.kind).toBe(kind);
+      for (const [k, v] of Object.entries(expected)) expect(inst.getParam(k)).toBe(v);
+    });
+
     it('slot inconnu ignoré ; effet sans presets ignoré', () => {
       const rack = create();
       rack.add('compressor');

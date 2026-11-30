@@ -2,7 +2,15 @@ import { AudioEffect } from './effect';
 import { EffectParamDef } from './effect-param';
 
 /** Types d'effets disponibles dans le pédalier. */
-export type RackEffectKind = 'compressor' | 'delay' | 'reverb' | 'distortion';
+export type RackEffectKind =
+  | 'compressor'
+  | 'delay'
+  | 'reverb'
+  | 'chorus'
+  | 'flanger'
+  | 'phaser'
+  | 'tremolo'
+  | 'distortion';
 
 /** Effet du pédalier : paramètres réglables, mélange dry/wet et bypass. */
 export interface RackEffect extends AudioEffect {
