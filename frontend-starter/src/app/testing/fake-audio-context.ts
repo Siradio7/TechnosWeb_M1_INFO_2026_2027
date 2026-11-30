@@ -1,0 +1,334 @@
+/*
+ * Fausse implémentation de la Web Audio API destinée aux tests Vitest.
+ * jsdom ne fournit pas d'AudioContext : ce fichier permet de tester les services
+ * audio (graphe de nœuds, paramètres, connexions) sans navigateur réel.
+ * Il n'utilise volontairement aucune API de vitest afin de rester réutilisable.
+ */
+
+export class FakeAudioParam {
+  value: number;
+  readonly defaultValue: number;
+  calls: { method: string; args: unknown[] }[] = [];
+
+  constructor(defaultValue = 0) {
+    this.value = defaultValue;
+    this.defaultValue = defaultValue;
+  }
+
+  private record(method: string, args: unknown[]): this {
+    this.calls.push({ method, args });
+    return this;
+  }
+
+  setValueAtTime(v: number, t: number): this {
+    this.value = v;
+    return this.record('setValueAtTime', [v, t]);
+  }
+
+  linearRampToValueAtTime(v: number, t: number): this {
+    this.value = v;
+    return this.record('linearRampToValueAtTime', [v, t]);
+  }
+
+  exponentialRampToValueAtTime(v: number, t: number): this {
+    this.value = v;
+    return this.record('exponentialRampToValueAtTime', [v, t]);
+  }
+
+  setTargetAtTime(v: number, t: number, c: number): this {
+    this.value = v;
+    return this.record('setTargetAtTime', [v, t, c]);
+  }
+
+  cancelScheduledValues(t: number): this {
+    return this.record('cancelScheduledValues', [t]);
+  }
+}
+
+export class FakeAudioNode {
+  connections: (FakeAudioNode | FakeAudioParam)[] = [];
+  numberOfInputs = 1;
+  numberOfOutputs = 1;
+
+  constructor(public context: FakeAudioContext) {}
+
+  connect<T extends FakeAudioNode | FakeAudioParam>(dest: T): T {
+    this.connections.push(dest);
+    return dest;
+  }
+
+  disconnect(dest?: FakeAudioNode | FakeAudioParam): void {
+    if (dest === undefined) {
+      this.connections = [];
+    } else {
+      this.connections = this.connections.filter((c) => c !== dest);
+    }
+  }
+}
+
+export class FakeGainNode extends FakeAudioNode {
+  gain = new FakeAudioParam(1);
+}
+
+export class FakeBiquadFilterNode extends FakeAudioNode {
+  type: string = 'lowpass';
+  frequency = new FakeAudioParam(350);
+  Q = new FakeAudioParam(1);
+  gain = new FakeAudioParam(0);
+  detune = new FakeAudioParam(0);
+}
+
+export class FakeDelayNode extends FakeAudioNode {
+  delayTime = new FakeAudioParam(0);
+  constructor(context: FakeAudioContext, public maxDelayTime = 1) {
+    super(context);
+  }
+}
+
+export class FakeDynamicsCompressorNode extends FakeAudioNode {
+  threshold = new FakeAudioParam(-24);
+  knee = new FakeAudioParam(30);
+  ratio = new FakeAudioParam(12);
+  attack = new FakeAudioParam(0.003);
+  release = new FakeAudioParam(0.25);
+  reduction = 0;
+}
+
+export class FakeWaveShaperNode extends FakeAudioNode {
+  curve: Float32Array | null = null;
+  oversample: string = 'none';
+}
+
+export class FakeConvolverNode extends FakeAudioNode {
+  buffer: FakeAudioBuffer | null = null;
+  normalize = true;
+}
+
+export class FakeStereoPannerNode extends FakeAudioNode {
+  pan = new FakeAudioParam(0);
+}
+
+export class FakePannerNode extends FakeAudioNode {
+  panningModel: string = 'equalpower';
+  positionX = new FakeAudioParam(0);
+  positionY = new FakeAudioParam(0);
+  positionZ = new FakeAudioParam(0);
+
+  setPosition(x: number, y: number, z: number): void {
+    this.positionX.value = x;
+    this.positionY.value = y;
+    this.positionZ.value = z;
+  }
+}
+
+export class FakeOscillatorNode extends FakeAudioNode {
+  type: string = 'sine';
+  frequency = new FakeAudioParam(440);
+  detune = new FakeAudioParam(0);
+  started = false;
+  stopped = false;
+  override numberOfInputs = 0;
+
+  start(_when?: number): void {
+    this.started = true;
+  }
+
+  stop(_when?: number): void {
+    this.stopped = true;
+  }
+}
+
+export class FakeAnalyserNode extends FakeAudioNode {
+  fftSize = 2048;
+  smoothingTimeConstant = 0.8;
+  minDecibels = -100;
+  maxDecibels = -30;
+
+  get frequencyBinCount(): number {
+    return this.fftSize / 2;
+  }
+
+  getByteFrequencyData(arr: Uint8Array): void {
+    arr.fill(0);
+  }
+
+  getByteTimeDomainData(arr: Uint8Array): void {
+    arr.fill(128);
+  }
+
+  getFloatTimeDomainData(arr: Float32Array): void {
+    arr.fill(0);
+  }
+
+  getFloatFrequencyData(arr: Float32Array): void {
+    arr.fill(-Infinity);
+  }
+}
+
+export class FakeChannelSplitterNode extends FakeAudioNode {
+  constructor(context: FakeAudioContext, numberOfOutputs = 6) {
+    super(context);
+    this.numberOfOutputs = numberOfOutputs;
+  }
+}
+
+export class FakeChannelMergerNode extends FakeAudioNode {
+  constructor(context: FakeAudioContext, numberOfInputs = 6) {
+    super(context);
+    this.numberOfInputs = numberOfInputs;
+  }
+}
+
+export class FakeMediaElementAudioSourceNode extends FakeAudioNode {
+  override numberOfInputs = 0;
+  constructor(context: FakeAudioContext, public mediaElement: HTMLMediaElement) {
+    super(context);
+  }
+}
+
+export class FakeAudioBufferSourceNode extends FakeAudioNode {
+  buffer: FakeAudioBuffer | null = null;
+  playbackRate = new FakeAudioParam(1);
+  loop = false;
+  started = false;
+  stopped = false;
+  override numberOfInputs = 0;
+
+  start(_when?: number, _offset?: number, _duration?: number): void {
+    this.started = true;
+  }
+
+  stop(_when?: number): void {
+    this.stopped = true;
+  }
+}
+
+export class FakeAudioBuffer {
+  readonly numberOfChannels: number;
+  readonly length: number;
+  readonly sampleRate: number;
+  private readonly channels: Float32Array[];
+
+  constructor(options: { numberOfChannels: number; length: number; sampleRate: number }) {
+    this.numberOfChannels = options.numberOfChannels;
+    this.length = options.length;
+    this.sampleRate = options.sampleRate;
+    this.channels = Array.from({ length: options.numberOfChannels }, () => new Float32Array(options.length));
+  }
+
+  get duration(): number {
+    return this.length / this.sampleRate;
+  }
+
+  getChannelData(c: number): Float32Array {
+    const data = this.channels[c];
+    if (!data) {
+      throw new RangeError(`Canal ${c} inexistant`);
+    }
+    return data;
+  }
+}
+
+export class FakeAudioContext {
+  state: 'suspended' | 'running' | 'closed' = 'suspended';
+  currentTime = 0;
+  sampleRate = 44100;
+  createdNodes: FakeAudioNode[] = [];
+  destination: FakeAudioNode = new FakeAudioNode(this);
+  audioWorklet = { addModule: (_url: string) => Promise.resolve() };
+
+  private track<T extends FakeAudioNode>(node: T): T {
+    this.createdNodes.push(node);
+    return node;
+  }
+
+  resume(): Promise<void> {
+    this.state = 'running';
+    return Promise.resolve();
+  }
+
+  suspend(): Promise<void> {
+    this.state = 'suspended';
+    return Promise.resolve();
+  }
+
+  close(): Promise<void> {
+    this.state = 'closed';
+    return Promise.resolve();
+  }
+
+  createGain(): FakeGainNode {
+    return this.track(new FakeGainNode(this));
+  }
+
+  createBiquadFilter(): FakeBiquadFilterNode {
+    return this.track(new FakeBiquadFilterNode(this));
+  }
+
+  createDelay(maxDelayTime = 1): FakeDelayNode {
+    return this.track(new FakeDelayNode(this, maxDelayTime));
+  }
+
+  createDynamicsCompressor(): FakeDynamicsCompressorNode {
+    return this.track(new FakeDynamicsCompressorNode(this));
+  }
+
+  createWaveShaper(): FakeWaveShaperNode {
+    return this.track(new FakeWaveShaperNode(this));
+  }
+
+  createConvolver(): FakeConvolverNode {
+    return this.track(new FakeConvolverNode(this));
+  }
+
+  createStereoPanner(): FakeStereoPannerNode {
+    return this.track(new FakeStereoPannerNode(this));
+  }
+
+  createPanner(): FakePannerNode {
+    return this.track(new FakePannerNode(this));
+  }
+
+  createOscillator(): FakeOscillatorNode {
+    return this.track(new FakeOscillatorNode(this));
+  }
+
+  createAnalyser(): FakeAnalyserNode {
+    return this.track(new FakeAnalyserNode(this));
+  }
+
+  createChannelSplitter(n = 6): FakeChannelSplitterNode {
+    return this.track(new FakeChannelSplitterNode(this, n));
+  }
+
+  createChannelMerger(n = 6): FakeChannelMergerNode {
+    return this.track(new FakeChannelMergerNode(this, n));
+  }
+
+  createMediaElementSource(el: HTMLMediaElement): FakeMediaElementAudioSourceNode {
+    return this.track(new FakeMediaElementAudioSourceNode(this, el));
+  }
+
+  createBufferSource(): FakeAudioBufferSourceNode {
+    return this.track(new FakeAudioBufferSourceNode(this));
+  }
+
+  createBuffer(numberOfChannels: number, length: number, sampleRate: number): FakeAudioBuffer {
+    return new FakeAudioBuffer({ numberOfChannels, length, sampleRate });
+  }
+}
+
+/**
+ * Remplace globalThis.AudioContext (et webkitAudioContext) par FakeAudioContext.
+ * Retourne une fonction qui restaure les valeurs précédentes.
+ */
+export function installFakeAudioContext(): () => void {
+  const g = globalThis as Record<string, unknown>;
+  const previous = { AudioContext: g['AudioContext'], webkitAudioContext: g['webkitAudioContext'] };
+  g['AudioContext'] = FakeAudioContext;
+  g['webkitAudioContext'] = FakeAudioContext;
+  return () => {
+    g['AudioContext'] = previous.AudioContext;
+    g['webkitAudioContext'] = previous.webkitAudioContext;
+  };
+}

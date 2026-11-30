@@ -341,3 +341,20 @@ Seul le **backend** fait autorité : c'est lui qui contrôle cryptographiquement
 
 
 
+
+---
+
+# Rapport d'usage de l'IA - Projet libre : lecteur audio à effets
+
+Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque fonctionnalité est réalisée en deux temps : un sous-agent l'implémente, puis un second sous-agent écrit les tests et vérifie le résultat. Claude relit ensuite le code et relance les tests et le build avant le commit.
+
+## F0 — Préparation et outillage de test
+
+* **Objectif :** préparer le dépôt pour le travail sur l'audio, et pouvoir tester la Web Audio API sous jsdom, qui ne la fournit pas.
+* **Modifications apportées :**
+  - `frontend-starter/package.json` : `@angular/animations` passe de `^20.1.8` à `^22.1.0` pour être aligné sur le reste d'Angular (la version installée est 22.1.4).
+  - `.gitignore` : ajout de `.DS_Store` et de `backend/data/` (les fichiers audio téléversés).
+  - `frontend-starter/src/app/testing/fake-audio-context.ts` : une fausse Web Audio API. Les nœuds gardent la liste de leurs connexions, les `AudioParam` enregistrent les appels d'automation, et `installFakeAudioContext()` installe le faux contexte puis permet de restaurer l'état précédent.
+* **Vérifications :**
+  - `fake-audio-context.spec.ts` : 42 tests (valeurs par défaut des nœuds, connexions, automation, analyseur, buffers, scénario source → gain → analyser → destination).
+  - Frontend : 52 tests sur 52 réussis. Backend : 7 sur 7 réussis. `ng build` réussit.
