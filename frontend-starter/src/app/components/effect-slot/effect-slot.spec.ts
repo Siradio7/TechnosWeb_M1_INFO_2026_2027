@@ -42,6 +42,7 @@ describe('EffectSlotComponent', () => {
     c.remove.subscribe(rec('remove'));
     c.moveUp.subscribe(rec('up'));
     c.moveDown.subscribe(rec('down'));
+    c.presetChange.subscribe(rec('preset'));
   });
 
   afterEach(() => TestBed.resetTestingModule());
@@ -136,5 +137,85 @@ describe('EffectSlotComponent', () => {
     expect(events['down']).toHaveLength(1);
     expect(events['remove']).toHaveLength(1);
     expect(button('Retirer').getAttribute('aria-label')).toBe('Retirer Compresseur');
+  });
+
+  describe('préréglages', () => {
+    const REVERB: RackSlot = {
+      uid: 'rv',
+      kind: 'reverb',
+      enabled: true,
+      mix: 0.3,
+      params: { duration: 2, decay: 3, preDelay: 0.02, tone: 8000 },
+    };
+    const presetSelect = () => el.querySelector('select') as HTMLSelectElement | null;
+
+    it.each([
+      ['compressor', SLOT],
+      ['delay', { uid: 'd', kind: 'delay', enabled: true, mix: 0.35, params: {} } as RackSlot],
+      ['distortion', { uid: 'x', kind: 'distortion', enabled: true, mix: 1, params: {} } as RackSlot],
+    ])('pas de select Préréglage pour %s', async (_k, slot) => {
+      await render(slot);
+      expect(presetSelect()).toBeNull();
+      expect(el.textContent).not.toContain('Préréglage');
+    });
+
+    it('reverb : select Préréglage avec label associé, option vide puis les 4 presets', async () => {
+      await render(REVERB);
+      const sel = presetSelect()!;
+      expect(sel).not.toBeNull();
+      expect(sel.id).toBe('rv-preset');
+      const label = el.querySelector(`label[for="${CSS.escape(sel.id)}"]`);
+      expect(label?.textContent?.trim()).toBe('Préréglage');
+      const opts = Array.from(sel.options).map((o) => [o.value, o.textContent!.trim()]);
+      expect(opts).toEqual([
+        ['', '— Choisir —'],
+        ['small-room', 'Petite pièce'],
+        ['hall', 'Salle'],
+        ['cathedral', 'Cathédrale'],
+        ['plate', 'Plate'],
+      ]);
+      expect(sel.value).toBe('');
+      // ids uniques dans le slot (select + curseurs)
+      const ids = Array.from(el.querySelectorAll('[id]')).map((e) => e.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('reverb : 4 curseurs de paramètres + mix', async () => {
+      await render(REVERB);
+      expect(sliders()).toHaveLength(5);
+      expect(sliders().slice(1).map(labelFor)).toEqual(['Durée', 'Décroissance', 'Pré-délai', 'Tonalité']);
+      expect(el.querySelector('h3')!.textContent).toContain('Réverbération');
+    });
+
+    it('choisir une option émet presetChange avec le nom puis remet le select sur « — Choisir — »', async () => {
+      await render(REVERB);
+      const sel = presetSelect()!;
+      sel.value = 'hall';
+      sel.dispatchEvent(new Event('change'));
+      expect(events['preset']).toEqual(['hall']);
+      expect(sel.value).toBe('');
+      expect(sel.selectedOptions[0].textContent!.trim()).toBe('— Choisir —');
+      await render(REVERB);
+      expect(presetSelect()!.value).toBe('');
+      // re-choisir le même preset émet de nouveau
+      sel.value = 'hall';
+      sel.dispatchEvent(new Event('change'));
+      expect(events['preset']).toEqual(['hall', 'hall']);
+    });
+
+    it('option vide : aucune émission', async () => {
+      await render(REVERB);
+      const sel = presetSelect()!;
+      sel.value = '';
+      sel.dispatchEvent(new Event('change'));
+      expect(events['preset']).toBeUndefined();
+    });
+
+    it('le select disparaît si le slot passe à un effet sans presets', async () => {
+      await render(REVERB);
+      expect(presetSelect()).not.toBeNull();
+      await render(SLOT);
+      expect(presetSelect()).toBeNull();
+    });
   });
 });

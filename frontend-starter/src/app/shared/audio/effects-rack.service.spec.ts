@@ -7,10 +7,11 @@ import { EqualizerEffect } from './effects/equalizer.effect';
 import { CompressorEffect } from './effects/compressor.effect';
 import { DelayEffect } from './effects/delay.effect';
 import { DistortionEffect } from './effects/distortion.effect';
+import { ReverbEffect } from './effects/reverb.effect';
 import { EFFECT_REGISTRY } from './effects/effect-registry';
 import { RackEffect } from './effects/rack-effect';
 import { AudioEffect } from './effects/effect';
-import { FakeAudioContext, FakeDelayNode, FakeDynamicsCompressorNode, FakeGainNode, installFakeAudioContext } from '../testing/fake-audio-context';
+import { FakeAudioContext, FakeBiquadFilterNode, FakeConvolverNode, FakeDelayNode, FakeDynamicsCompressorNode, FakeGainNode, installFakeAudioContext } from '../testing/fake-audio-context';
 
 const KEY = 'gpc_effects_rack';
 
@@ -74,7 +75,7 @@ describe('EffectsRackService', () => {
 
     it('add ignore un kind inconnu ou hérité d\'Object', () => {
       const rack = create();
-      for (const k of ['reverb', 'toString', '__proto__', 'constructor']) rack.add(k as never);
+      for (const k of ['not-an-effect', 'toString', '__proto__', 'constructor']) rack.add(k as never);
       expect(rack.slots()).toEqual([]);
     });
 
@@ -180,7 +181,7 @@ describe('EffectsRackService', () => {
       localStorage.setItem(
         KEY,
         JSON.stringify([
-          { uid: 'a', kind: 'reverb', enabled: true, mix: 1, params: {} },
+          { uid: 'a', kind: 'not-an-effect', enabled: true, mix: 1, params: {} },
           { uid: 'b', kind: 'toString', enabled: true, mix: 1, params: {} },
           { uid: 'c', kind: 'constructor', enabled: true, mix: 1, params: {} },
           { uid: 'd', kind: '__proto__', enabled: true, mix: 1, params: {} },
@@ -501,6 +502,195 @@ describe('EffectsRackService', () => {
       const spies = rackEffects().map((e) => vi.spyOn(e, 'dispose'));
       rack.ngOnDestroy();
       spies.forEach((s) => expect(s).toHaveBeenCalledTimes(1));
+    });
+  });
+
+  describe('applyPreset', () => {
+    const HALL = { duration: 1.8, decay: 3, preDelay: 0.02, tone: 7000 };
+    const withReverb = () => {
+      const rack = create();
+      rack.add('reverb');
+      return { rack, uid: rack.slots()[0].uid };
+    };
+    /** Remplace temporairement les presets de la reverb. */
+    const withPresets = (presets: unknown, fn: () => void) => {
+      const entry = EFFECT_REGISTRY.reverb as { presets?: unknown };
+      const saved = entry.presets;
+      entry.presets = presets;
+      try {
+        fn();
+      } finally {
+        entry.presets = saved;
+      }
+    };
+
+    afterEach(() => {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    });
+
+    it('applique les params du preset au slot (mix et enabled inchangés)', () => {
+      const { rack, uid } = withReverb();
+      rack.setMix(uid, 0.5);
+      rack.setEnabled(uid, false);
+      rack.applyPreset(uid, 'hall');
+      const [s] = rack.slots();
+      expect(s.params).toEqual(HALL);
+      expect(s.mix).toBe(0.5);
+      expect(s.enabled).toBe(false);
+      expect(stored()[0].params).toEqual(HALL);
+      rack.applyPreset(uid, 'cathedral');
+      expect(rack.slots()[0].params).toEqual({ duration: 6, decay: 2, preDelay: 0.04, tone: 5000 });
+    });
+
+    it('n\'affecte que le slot ciblé', () => {
+      const rack = create();
+      rack.add('reverb');
+      rack.add('reverb');
+      const [a, b] = rack.slots();
+      rack.applyPreset(b.uid, 'plate');
+      expect(rack.slots()[0]).toBe(a);
+      expect(rack.slots()[1].params['duration']).toBe(2.5);
+    });
+
+    it.each(['inconnu', '', 'toString', 'constructor', '__proto__', 'valueOf', 'hasOwnProperty'])(
+      'preset inconnu ou hérité d\'Object (%s) ignoré, sans écriture',
+      (name) => {
+        const { rack, uid } = withReverb();
+        const before = rack.slots();
+        const setItem = vi.spyOn(localStorage, 'setItem');
+        rack.applyPreset(uid, name);
+        expect(rack.slots()).toBe(before);
+        expect(setItem).not.toHaveBeenCalled();
+      },
+    );
+
+    it('slot inconnu ignoré ; effet sans presets ignoré', () => {
+      const rack = create();
+      rack.add('compressor');
+      rack.add('reverb');
+      const before = rack.slots();
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      rack.applyPreset('autre-uid', 'hall');
+      rack.applyPreset(before[0].uid, 'hall');
+      rack.applyPreset(before[0].uid, 'toString');
+      expect(rack.slots()).toBe(before);
+      expect(setItem).not.toHaveBeenCalled();
+    });
+
+    it('une seule écriture localStorage par preset', () => {
+      const { rack, uid } = withReverb();
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      rack.applyPreset(uid, 'small-room');
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(setItem).toHaveBeenCalledWith(KEY, expect.any(String));
+    });
+
+    it('params bornés, clés de preset inconnues ou héritées ignorées, clés absentes conservées', () => {
+      const { rack, uid } = withReverb();
+      rack.setParam(uid, 'tone', 3000);
+      withPresets(
+        [{ name: 'weird', label: 'Bizarre', params: { duration: 100, decay: -5, preDelay: NaN, evil: 1, toString: 2 } }],
+        () => rack.applyPreset(uid, 'weird'),
+      );
+      const [s] = rack.slots();
+      expect(s.params).toEqual({ duration: 8, decay: 1, preDelay: 0.02, tone: 3000 });
+      expect(Object.keys(stored()[0].params).sort()).toEqual(['decay', 'duration', 'preDelay', 'tone']);
+    });
+
+    it('instance vivante mise à jour sans recâbler ni recréer ; une seule régénération de l\'IR après 150 ms', async () => {
+      const { rack, uid } = withReverb();
+      await start();
+      const fx = rackEffects()[0];
+      expect(fx).toBeInstanceOf(ReverbEffect);
+      const ctx = engine.context as unknown as FakeAudioContext;
+      const convolver = ctx.createdNodes.find((n) => n instanceof FakeConvolverNode) as FakeConvolverNode;
+      const tone = convolver.connections[0] as FakeBiquadFilterNode;
+      expect(tone).toBeInstanceOf(FakeBiquadFilterNode);
+      const nodesBefore = ctx.createdNodes.length;
+      const setEffects = vi.spyOn(engine, 'setEffects');
+      const createBuffer = vi.spyOn(ctx, 'createBuffer');
+      const bufBefore = convolver.buffer;
+      vi.useFakeTimers();
+      rack.applyPreset(uid, 'cathedral');
+      TestBed.tick();
+      expect(setEffects).not.toHaveBeenCalled();
+      expect(rackEffects()[0]).toBe(fx);
+      expect(ctx.createdNodes.length).toBe(nodesBefore);
+      expect(fx.getParam('duration')).toBe(6);
+      expect(fx.getParam('decay')).toBe(2);
+      expect(fx.getParam('preDelay')).toBe(0.04);
+      expect(fx.getParam('tone')).toBe(5000);
+      expect(tone.frequency.value).toBe(5000);
+      expect(convolver.buffer).toBe(bufBefore);
+      vi.advanceTimersByTime(150);
+      expect(createBuffer).toHaveBeenCalledTimes(1);
+      expect(convolver.buffer).not.toBe(bufBefore);
+      expect(convolver.buffer!.length).toBe(Math.round(6.04 * ctx.sampleRate));
+      vi.advanceTimersByTime(1000);
+      expect(createBuffer).toHaveBeenCalledTimes(1);
+    });
+
+    it('slot reverb persisté : instance créée au démarrage avec les params du slot', async () => {
+      localStorage.setItem(
+        KEY,
+        JSON.stringify([{ uid: 'r', kind: 'reverb', enabled: true, mix: 0.4, params: { duration: 5, decay: 2, preDelay: 0.1, tone: 4000 } }]),
+      );
+      create();
+      await start();
+      const fx = rackEffects()[0];
+      expect(fx).toBeInstanceOf(ReverbEffect);
+      expect(fx.getParam('duration')).toBe(5);
+      expect(fx.mix).toBe(0.4);
+    });
+
+    it('slot reverb persisté : IR générée une seule fois, directement avec les params du slot (pas les défauts)', async () => {
+      localStorage.setItem(
+        KEY,
+        JSON.stringify([{ uid: 'r', kind: 'reverb', enabled: true, mix: 0.4, params: { duration: 6, decay: 2, preDelay: 0.1, tone: 4000 } }]),
+      );
+      create();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      await start();
+      const ctx = engine.context as unknown as FakeAudioContext;
+      const convolver = ctx.createdNodes.find((n) => n instanceof FakeConvolverNode) as FakeConvolverNode;
+      const createBuffer = vi.spyOn(ctx, 'createBuffer');
+      // dès la création, l'IR devrait correspondre aux params du slot (6.1 s)
+      expect(convolver.buffer!.length).toBe(Math.round(6.1 * ctx.sampleRate));
+      vi.advanceTimersByTime(150);
+      expect(createBuffer).not.toHaveBeenCalled();
+    });
+
+    it('changement de contexte : le minuteur de l\'ancienne instance est annulé (pas de régénération sur le contexte fermé)', async () => {
+      const { rack, uid } = withReverb();
+      await start();
+      const oldCtx = engine.context as unknown as FakeAudioContext;
+      const oldConvolver = oldCtx.createdNodes.find((n) => n instanceof FakeConvolverNode) as FakeConvolverNode;
+      const oldCreateBuffer = vi.spyOn(oldCtx, 'createBuffer');
+      vi.useFakeTimers();
+      rack.applyPreset(uid, 'hall');
+      await engine.close();
+      await start();
+      expect(engine.context).not.toBe(oldCtx);
+      const before = oldConvolver.buffer;
+      vi.advanceTimersByTime(1000);
+      expect(oldConvolver.buffer).toBe(before);
+      expect(oldCreateBuffer).not.toHaveBeenCalled();
+      expect(rackEffects()[0].getParam('duration')).toBe(1.8);
+    });
+
+    it('close() sans redémarrage : aucune régénération d\'IR sur le contexte fermé', async () => {
+      const { rack, uid } = withReverb();
+      await start();
+      const oldCtx = engine.context as unknown as FakeAudioContext;
+      const createBuffer = vi.spyOn(oldCtx, 'createBuffer');
+      vi.useFakeTimers();
+      rack.setParam(uid, 'duration', 8);
+      await engine.close();
+      TestBed.tick();
+      expect(oldCtx.state).toBe('closed');
+      vi.advanceTimersByTime(1000);
+      expect(createBuffer).not.toHaveBeenCalled();
     });
   });
 });

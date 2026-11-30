@@ -26,11 +26,14 @@ export class EffectSlotComponent {
   readonly remove = output<void>();
   readonly moveUp = output<void>();
   readonly moveDown = output<void>();
+  readonly presetChange = output<string>();
 
   /** Nom affiché de l'effet. */
   readonly label = computed(() => EFFECT_REGISTRY[this.slot().kind].label);
   /** Définitions des paramètres de l'effet. */
   readonly paramDefs = computed(() => EFFECT_REGISTRY[this.slot().kind].paramDefs);
+  /** Préréglages disponibles (vide si aucun). */
+  readonly presets = computed(() => EFFECT_REGISTRY[this.slot().kind].presets ?? []);
   /** Mix en pourcentage. */
   readonly mixPercent = computed(() => Math.round(this.slot().mix * 100));
 
@@ -53,6 +56,15 @@ export class EffectSlotComponent {
 
   onMix(event: Event): void {
     this.mixChange.emit(Number((event.target as HTMLInputElement).value) / 100);
+  }
+
+  onPreset(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const name = select.value;
+    select.value = '';
+    if (name) {
+      this.presetChange.emit(name);
+    }
   }
 
   onParam(def: EffectParamDef, event: Event): void {

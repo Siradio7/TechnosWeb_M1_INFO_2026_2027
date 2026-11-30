@@ -458,3 +458,18 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - `getParam()` renvoyait une fonction pour une clé héritée d'`Object`, comme `toString`.
   - Le focus était perdu quand le bouton Monter ou Descendre se désactivait en bout de liste. Le focus passe maintenant sur le bouton opposé, et le nouvel ordre est annoncé avec `aria-live`.
 * **Vérifications :** 121 tests ajoutés, et les tests de l'égaliseur ont été adaptés à la nouvelle conception. Frontend : 463 tests sur 463 réussis, et `ng build` réussit.
+
+## F7 — Réverbération par convolution et presets d'effet
+
+* **Objectif :** ajouter une réverbération réaliste sans aucun fichier audio externe, et un mécanisme de presets réutilisable par tous les effets.
+* **Modifications apportées :**
+  - `shared/audio/effects/impulse-response.ts` : génération en JS pur d'une réponse impulsionnelle. Elle commence par un silence (le pré-délai), suivi d'un bruit blanc dont l'enveloppe décroît selon (1 − t/durée)^décroissance, avec des tirages distincts par canal pour décorréler la stéréo.
+  - `shared/audio/effects/reverb.effect.ts` : un `ConvolverNode` suivi d'un passe-bas de tonalité. La réponse est régénérée 150 ms après le dernier réglage, avec un seul minuteur à la fois ; `regenerateNow()` force le calcul et `dispose()` annule le minuteur.
+  - `effect-registry.ts` : un champ `presets` générique. La réverbération propose Petite pièce, Salle, Cathédrale et Plate, et la fabrique accepte des paramètres initiaux.
+  - `effects-rack.service.ts` : `applyPreset()` applique les paramètres bornés à l'instance existante, sans recâbler le graphe et en une seule écriture `localStorage`. La fiche d'effet propose un menu « Préréglage » accessible.
+  - `mixable-effect.ts` : un paramètre inchangé n'entraîne plus aucun recalcul.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Une réverbération restaurée était d'abord calculée avec les valeurs par défaut, puis recalculée 150 ms plus tard. Elle est maintenant créée directement avec ses réglages.
+  - Un recalcul programmé pouvait encore s'exécuter après la fermeture du contexte audio.
+  - `channels: NaN` produisait une réponse sans aucun canal.
+* **Vérifications :** 82 tests ajoutés et 4 tests existants adaptés à l'ajout d'un 4e effet. Frontend : 545 tests sur 545 réussis, et `ng build` réussit.

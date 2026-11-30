@@ -3,18 +3,20 @@ import { EFFECT_REGISTRY, RACK_EFFECT_KINDS } from './effect-registry';
 import { CompressorEffect } from './compressor.effect';
 import { DelayEffect } from './delay.effect';
 import { DistortionEffect } from './distortion.effect';
+import { ReverbEffect } from './reverb.effect';
 import { FakeAudioContext } from '../../testing/fake-audio-context';
 
 describe('EFFECT_REGISTRY', () => {
   it('une entrée par kind, dans RACK_EFFECT_KINDS', () => {
-    expect(Object.keys(EFFECT_REGISTRY).sort()).toEqual(['compressor', 'delay', 'distortion']);
-    expect([...RACK_EFFECT_KINDS].sort()).toEqual(['compressor', 'delay', 'distortion']);
-    expect(new Set(RACK_EFFECT_KINDS).size).toBe(3);
+    expect(Object.keys(EFFECT_REGISTRY).sort()).toEqual(['compressor', 'delay', 'distortion', 'reverb']);
+    expect(RACK_EFFECT_KINDS).toEqual(['compressor', 'delay', 'reverb', 'distortion']);
+    expect(new Set(RACK_EFFECT_KINDS).size).toBe(4);
   });
 
   it.each([
     ['compressor', CompressorEffect],
     ['delay', DelayEffect],
+    ['reverb', ReverbEffect],
     ['distortion', DistortionEffect],
   ] as const)('%s : create renvoie le bon type, cohérent avec paramDefs/defaultMix/label', (kind, cls) => {
     const entry = EFFECT_REGISTRY[kind];
@@ -44,5 +46,39 @@ describe('EFFECT_REGISTRY', () => {
     const b = EFFECT_REGISTRY.delay.create(ctx);
     expect(a).not.toBe(b);
     expect(a.id).not.toBe(b.id);
+  });
+
+  it('reverb : 4 presets (small-room, hall, cathedral, plate), noms uniques, labels non vides', () => {
+    const presets = EFFECT_REGISTRY.reverb.presets ?? [];
+    expect(presets.map((p) => p.name)).toEqual(['small-room', 'hall', 'cathedral', 'plate']);
+    expect(new Set(presets.map((p) => p.label)).size).toBe(4);
+    for (const p of presets) expect(p.label.trim().length).toBeGreaterThan(0);
+  });
+
+  it.each(RACK_EFFECT_KINDS.flatMap((k) => (EFFECT_REGISTRY[k].presets ?? []).map((p) => [k, p.name] as const)))(
+    '%s / %s : tous les params du preset existent et sont dans les bornes des paramDefs',
+    (kind, name) => {
+      const entry = EFFECT_REGISTRY[kind];
+      const preset = entry.presets!.find((p) => p.name === name)!;
+      expect(Object.keys(preset.params).length).toBeGreaterThan(0);
+      for (const [key, v] of Object.entries(preset.params)) {
+        const def = entry.paramDefs.find((d) => d.key === key);
+        expect(def, `clé ${key}`).toBeDefined();
+        expect(Number.isFinite(v)).toBe(true);
+        expect(v).toBeGreaterThanOrEqual(def!.min);
+        expect(v).toBeLessThanOrEqual(def!.max);
+      }
+    },
+  );
+
+  it('les presets de reverb couvrent tous ses paramètres', () => {
+    const keys = EFFECT_REGISTRY.reverb.paramDefs.map((d) => d.key).sort();
+    for (const p of EFFECT_REGISTRY.reverb.presets!) expect(Object.keys(p.params).sort()).toEqual(keys);
+  });
+
+  it('compresseur, delay, distorsion : pas de presets', () => {
+    for (const k of ['compressor', 'delay', 'distortion'] as const) {
+      expect(EFFECT_REGISTRY[k].presets ?? []).toEqual([]);
+    }
   });
 });

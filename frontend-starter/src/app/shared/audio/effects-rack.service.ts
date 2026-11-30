@@ -113,6 +113,28 @@ export class EffectsRackService implements OnDestroy {
     this.instances.get(uid)?.setParam(key, value);
   }
 
+  /** Applique un préréglage du registre à un effet (slot ou préréglage inconnu ignoré). */
+  applyPreset(uid: string, presetName: string): void {
+    const current = this._slots().find((s) => s.uid === uid);
+    const preset = current && EFFECT_REGISTRY[current.kind].presets?.find((p) => p.name === presetName);
+    if (!current || !preset) {
+      return;
+    }
+    const defs = EFFECT_REGISTRY[current.kind].paramDefs;
+    const values: Record<string, number> = {};
+    for (const [key, v] of Object.entries(preset.params)) {
+      const def = defs.find((d) => d.key === key);
+      if (def) {
+        values[key] = clampParam(def, v);
+      }
+    }
+    this.patch(uid, (s) => ({ ...s, params: { ...s.params, ...values } }));
+    const inst = this.instances.get(uid);
+    for (const [key, value] of Object.entries(values)) {
+      inst?.setParam(key, value);
+    }
+  }
+
   /** Retire tous les effets. */
   clear(): void {
     this.update([]);
@@ -146,7 +168,7 @@ export class EffectsRackService implements OnDestroy {
     }
     for (const slot of slots) {
       if (!this.instances.has(slot.uid)) {
-        const inst = EFFECT_REGISTRY[slot.kind].create(ctx);
+        const inst = EFFECT_REGISTRY[slot.kind].create(ctx, slot.params);
         for (const [key, value] of Object.entries(slot.params)) {
           inst.setParam(key, value);
         }

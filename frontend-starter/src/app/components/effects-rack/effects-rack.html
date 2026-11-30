@@ -36,6 +36,7 @@
             (enabledChange)="rack.setEnabled(slot.uid, $event)"
             (mixChange)="rack.setMix(slot.uid, $event)"
             (paramChange)="rack.setParam(slot.uid, $event.key, $event.value)"
+            (presetChange)="rack.applyPreset(slot.uid, $event)"
             (remove)="rack.remove(slot.uid)"
             (moveUp)="moveSlot(i, -1)"
             (moveDown)="moveSlot(i, 1)"

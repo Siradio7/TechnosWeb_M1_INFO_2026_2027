@@ -9,6 +9,18 @@
     </label>
   </header>
 
+  @if (presets().length > 0) {
+    <div class="param">
+      <label [for]="id + '-preset'">Préréglage</label>
+      <select [id]="id + '-preset'" (change)="onPreset($event)">
+        <option value="">— Choisir —</option>
+        @for (p of presets(); track p.name) {
+          <option [value]="p.name">{{ p.label }}</option>
+        }
+      </select>
+    </div>
+  }
+
   <div class="param">
     <label [for]="id + '-mix'">Mix (dry/wet)</label>
     <input

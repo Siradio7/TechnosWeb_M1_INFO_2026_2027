@@ -76,6 +76,10 @@ export abstract class MixableEffect implements RackEffect {
       return;
     }
     const v = clampParam(def, value);
+    // Valeur inchangée : rien à faire (évite par exemple de régénérer une réponse impulsionnelle).
+    if (this.params[key] === v) {
+      return;
+    }
     this.params[key] = v;
     this.applyParam(key, v);
   }

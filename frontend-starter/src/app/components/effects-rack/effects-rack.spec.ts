@@ -43,11 +43,12 @@ describe('EffectsRackComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('select des 3 effets avec label associé', () => {
+  it('select des 4 effets avec label associé', () => {
     const opts = Array.from(select().options).map((o) => [o.value, o.textContent!.trim()]);
     expect(opts).toEqual([
       ['compressor', 'Compresseur'],
       ['delay', 'Écho'],
+      ['reverb', 'Réverbération'],
       ['distortion', 'Distorsion'],
     ]);
     expect(el.querySelector(`label[for="${select().id}"]`)).not.toBeNull();
@@ -174,5 +175,34 @@ describe('EffectsRackComponent', () => {
     await render();
     expect(rack.slots()).toEqual([]);
     expect(el.textContent).toContain('La chaîne est vide');
+  });
+
+  it('ajouter une réverbération via le select', async () => {
+    choose('reverb');
+    button('Ajouter').click();
+    await render();
+    expect(rack.slots().map((s) => s.kind)).toEqual(['reverb']);
+    expect(slotEls()[0].textContent).toContain('Réverbération');
+  });
+
+  it('presetChange d\'un slot → rack.applyPreset(uid, nom) et params mis à jour', async () => {
+    rack.add('compressor');
+    rack.add('reverb');
+    await render();
+    const [, r] = rack.slots();
+    const applyPreset = vi.spyOn(rack, 'applyPreset');
+    expect(slotEls()[0].querySelector('select')).toBeNull();
+    const sel = slotEls()[1].querySelector('select') as HTMLSelectElement;
+    expect(sel).not.toBeNull();
+    sel.value = 'plate';
+    sel.dispatchEvent(new Event('change'));
+    expect(applyPreset).toHaveBeenCalledTimes(1);
+    expect(applyPreset).toHaveBeenCalledWith(r.uid, 'plate');
+    await render();
+    expect(rack.slots()[1].params).toEqual({ duration: 2.5, decay: 5, preDelay: 0, tone: 12000 });
+    const ranges = slotEls()[1].querySelectorAll<HTMLInputElement>('input[type="range"]');
+    expect(ranges[1].value).toBe('2.5');
+    expect(ranges[4].value).toBe('12000');
+    expect((slotEls()[1].querySelector('select') as HTMLSelectElement).value).toBe('');
   });
 });
