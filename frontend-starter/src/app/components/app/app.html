@@ -19,3 +19,7 @@
   <router-outlet />
 </main>
 
+@if (auth.isLoggedIn()) {
+  <app-player-bar />
+}
+

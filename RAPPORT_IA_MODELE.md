@@ -374,3 +374,21 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - `suspend()` après `close()` faisait repasser l'état de « closed » à « idle ».
   - Deux protections ajoutées en plus : un même effet présent deux fois n'est gardé qu'une fois, et le contexte est refermé si la construction du graphe échoue.
 * **Vérifications :** `audio-engine.service.spec.ts` contient 38 tests. Frontend : 87 tests sur 87 réussis, et `ng build` réussit.
+
+## F2 — File d'attente et barre de lecture fixe
+
+* **Objectif :** remplacer le lecteur `<audio controls>` de la page des pistes par un vrai lecteur, avec une file d'attente, qui continue de jouer quand on change de page.
+* **Modifications apportées :**
+  - `shared/services/player.service.ts` : la file d'attente et l'état de lecture sous forme de signals.
+    - Méthodes `playTrack`, `playQueue`, `enqueue`, `removeFromQueue`, `next`, `previous`, `seek`, ainsi que le mode aléatoire et la répétition (aucune, toute la file, un seul morceau).
+    - Le Blob est chargé avec `TrackService.audio()`, puis l'ancienne `ObjectURL` est révoquée.
+    - Un compteur de requêtes fait ignorer les réponses obsolètes, et la requête précédente est annulée.
+    - Les écouteurs sont reposés si le moteur remplace l'élément audio.
+  - `components/player-bar/` : la barre fixe en bas de l'écran (lecture, position, volume relié au moteur, aléatoire, répétition) avec `formatTime()`. Elle est accessible au clavier et pour les lecteurs d'écran (`aria-label`, `aria-pressed`, `aria-valuetext`, `role="alert"`).
+  - `components/app/` : la barre s'affiche quand l'utilisateur est connecté, et la déconnexion vide la file.
+  - `components/tracks-page/` : boutons « Lire » et « Ajouter à la file », piste en cours signalée par `aria-current`, et la suppression retire la piste de la file.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Pendant le chargement du morceau suivant, l'ancien continuait de jouer. S'il se terminait à ce moment-là, le lecteur sautait un morceau.
+  - En mode aléatoire sans piste sélectionnée, la dernière piste n'était jamais tirée.
+  - Corrections en plus : les requêtes obsolètes sont annulées, et l'erreur est effacée lors d'un arrêt.
+* **Vérifications :** 72 tests ajoutés (service, `formatTime`, barre, AppComponent, page des pistes). Frontend : 159 tests sur 159 réussis, et `ng build` réussit.

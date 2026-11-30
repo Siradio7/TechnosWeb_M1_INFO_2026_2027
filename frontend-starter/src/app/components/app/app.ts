@@ -1,6 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../shared/services/auth.service';
+import { PlayerService } from '../../shared/services/player.service';
+import { PlayerBarComponent } from '../player-bar/player-bar';
 
 /**
  * Composant racine de l'application Guitar Practice Cloud.
@@ -8,17 +10,19 @@ import { AuthService } from '../../shared/services/auth.service';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterOutlet],
+  imports: [RouterLink, RouterOutlet, PlayerBarComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class AppComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly player = inject(PlayerService);
 
   /** Déconnecte l'utilisateur, nettoie l'état local et redirige vers /login. */
   logout(): void {
     console.debug('[AppComponent] Déconnexion effectuée');
+    this.player.reset();
     this.auth.logout();
     void this.router.navigateByUrl('/login');
   }

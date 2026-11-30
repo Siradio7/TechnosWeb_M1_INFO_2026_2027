@@ -53,34 +53,12 @@
       }
     </article>
 
-    <!-- Liste des pistes et lecteur -->
+    <!-- Liste des pistes -->
     <article class="card">
       <div class="row">
         <h2>Mes pistes ({{ tracks().length }})</h2>
         <button type="button" (click)="load()" [disabled]="loading()">Actualiser</button>
       </div>
-
-      <!-- Lecteur audio intégré -->
-      @if (currentTrack(); as track) {
-        <div class="player-box">
-          <div class="player-info">
-            <span class="badge">{{ formatMime(track.mimeType) }}</span>
-            <div class="player-titles">
-              <small>Morceau en écoute</small>
-              <b>{{ track.title }}</b>
-            </div>
-          </div>
-          @if (audioLoading()) {
-            <p>Chargement du flux audio…</p>
-          }
-          @if (audioUrl()) {
-            <audio [src]="audioUrl()" controls autoplay></audio>
-          }
-          @if (audioError()) {
-            <p class="error">{{ audioError() }}</p>
-          }
-        </div>
-      }
 
       @if (loading()) {
         <p>Chargement des pistes en cours…</p>
@@ -92,7 +70,10 @@
       <!-- Cards de pistes -->
       <div class="tracks-list">
         @for (track of tracks(); track track.id) {
-          <div class="track-item" [class.active]="currentTrack()?.id === track.id">
+          <div
+            class="track-item"
+            [class.active]="player.currentTrack()?.id === track.id"
+            [attr.aria-current]="player.currentTrack()?.id === track.id ? 'true' : null">
             <div class="track-info">
               <div class="track-header">
                 <span class="badge">{{ formatMime(track.mimeType) }}</span>
@@ -107,10 +88,16 @@
               <button
                 type="button"
                 class="btn-play"
-                (click)="play(track)"
-                [disabled]="audioLoading() && currentTrack()?.id === track.id"
-                [attr.aria-label]="'Écouter ' + track.title">
-                @if (currentTrack()?.id === track.id) { ⏸ Écoute } @else { ▶ Écouter }
+                (click)="player.playTrack(track)"
+                [attr.aria-label]="'Lire ' + track.title">
+                ▶ Lire
+              </button>
+              <button
+                type="button"
+                class="btn-enqueue"
+                (click)="player.enqueue(track)"
+                [attr.aria-label]="'Ajouter ' + track.title + ' à la file'">
+                ＋ Ajouter à la file
               </button>
               <button
                 type="button"

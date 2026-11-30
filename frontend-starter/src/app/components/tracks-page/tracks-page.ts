@@ -1,9 +1,10 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HttpEvent, HttpEventType } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
+import { PlayerService } from '../../shared/services/player.service';
 
 // Types MIME audio autorisés par le backend
 const ALLOWED_MIME_TYPES = new Set([
@@ -25,7 +26,7 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
  * Composant de gestion de la bibliothèque audio :
  * - Pagination serveur avec contrôles aux bornes
  * - Téléversement multipart avec progression (0-100%) et validation locale (taille <= 25 Mo et format audio)
- * - Lecture audio sécurisée via Blob et ObjectURL avec révocation mémoire à la destruction
+ * - Lecture et mise en file via le lecteur global (PlayerService)
  * - Suppression de pistes avec confirmation, protection anti-rebond et notifications SnackBar
  */
 @Component({
@@ -35,8 +36,8 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
 })
 export class TracksPageComponent {
   private readonly service = inject(TrackService);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly snackBar = inject(MatSnackBar);
+  readonly player = inject(PlayerService);
 
   // État de la liste paginée
   readonly tracks = signal<Track[]>([]);
@@ -54,19 +55,8 @@ export class TracksPageComponent {
   readonly uploadError = signal('');
   readonly uploadSuccess = signal('');
 
-  // État de la lecture audio
-  readonly currentTrack = signal<Track | null>(null);
-  readonly audioUrl = signal('');
-  readonly audioLoading = signal(false);
-  readonly audioError = signal('');
-
   constructor() {
     this.load();
-
-    // Nettoyage de l'ObjectURL lors de la destruction du composant pour éviter les fuites mémoire
-    this.destroyRef.onDestroy(() => {
-      this.revokeAudioUrl();
-    });
   }
 
   /**
@@ -194,29 +184,6 @@ export class TracksPageComponent {
     });
   }
 
-  /** Récupère le flux audio sous forme de Blob sécurisé et génère un ObjectURL pour le lecteur. */
-  play(track: Track): void {
-    this.audioLoading.set(true);
-    this.audioError.set('');
-
-    this.service.audio(track.id).subscribe({
-      next: (blob) => {
-        console.debug('[TracksPage] Données audio reçues', track.id);
-        // Révoque l'ancienne URL pour libérer la mémoire vive du navigateur
-        this.revokeAudioUrl();
-        const url = URL.createObjectURL(blob);
-        this.audioUrl.set(url);
-        this.currentTrack.set(track);
-        this.audioLoading.set(false);
-      },
-      error: (err: { error?: { message?: string } }) => {
-        console.error('[TracksPage] Impossible de lire l’audio', err);
-        this.audioError.set(err.error?.message ?? `Impossible de lire la piste "${track.title}"`);
-        this.audioLoading.set(false);
-      },
-    });
-  }
-
   /**
    * Supprime la piste sélectionnée avec confirmation préalable,
    * protection anti-rebond (désactivation double-clic),
@@ -238,12 +205,8 @@ export class TracksPageComponent {
         console.debug('[TracksPage] Piste supprimée', track.id);
         this.deletingTrackId.set(null);
 
-        // Si la piste supprimée était en cours d'écoute, stopper le lecteur
-        if (this.currentTrack()?.id === track.id) {
-          this.revokeAudioUrl();
-          this.audioUrl.set('');
-          this.currentTrack.set(null);
-        }
+        // Retire la piste de la file du lecteur (arrête la lecture si elle était en cours)
+        this.player.removeFromQueue(track.id);
 
         // Notification de succès via MatSnackBar
         this.snackBar.open(`Piste "${track.title}" supprimée avec succès`, 'Fermer', {
@@ -267,6 +230,7 @@ export class TracksPageComponent {
             'Fermer',
             { duration: 5000, panelClass: ['snackbar-error'] }
           );
+          this.player.removeFromQueue(track.id);
           // Actualise la liste pour retirer la piste orpheline de l'affichage
           this.load();
         } else {
@@ -306,12 +270,5 @@ export class TracksPageComponent {
     return 'AUDIO';
   }
 
-  /** Libère la ressource ObjectURL en mémoire navigateur. */
-  private revokeAudioUrl(): void {
-    const previous = this.audioUrl();
-    if (previous) {
-      URL.revokeObjectURL(previous);
-    }
-  }
 }
 
