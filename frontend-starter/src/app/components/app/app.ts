@@ -2,6 +2,8 @@ import { Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../shared/services/auth.service';
 import { PlayerService } from '../../shared/services/player.service';
+import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcuts.service';
+import { MediaSessionService } from '../../shared/services/media-session.service';
 import { PlayerBarComponent } from '../player-bar/player-bar';
 
 /**
@@ -18,6 +20,8 @@ export class AppComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly player = inject(PlayerService);
+  private readonly shortcuts = inject(KeyboardShortcutsService);
+  private readonly mediaSession = inject(MediaSessionService);
 
   /** Déconnecte l'utilisateur, nettoie l'état local et redirige vers /login. */
   logout(): void {

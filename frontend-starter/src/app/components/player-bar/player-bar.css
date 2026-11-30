@@ -61,3 +61,17 @@ button:focus-visible, input:focus-visible {
   .position { flex-basis: 100%; order: 3; }
   .modes { flex-wrap: wrap; }
 }
+
+.shortcuts { position: relative; font-size: 0.8rem; color: #e5e7eb; }
+.shortcuts summary { cursor: pointer; padding: 0.2rem 0.4rem; border-radius: 4px; }
+.shortcuts summary:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+.shortcuts ul {
+  position: absolute; bottom: 100%; right: 0; margin: 0 0 0.4rem; padding: 0.5rem 0.75rem;
+  list-style: none; background: #111827; color: #f9fafb; border: 1px solid #4b5563;
+  border-radius: 6px; white-space: nowrap; z-index: 10;
+}
+.shortcuts li { margin: 0.15rem 0; }
+.shortcuts kbd {
+  display: inline-block; min-width: 1.2em; padding: 0 0.3em; text-align: center;
+  border: 1px solid #6b7280; border-radius: 3px; background: #1f2937; color: #f9fafb; font-family: inherit;
+}

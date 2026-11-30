@@ -158,4 +158,15 @@ describe('PlayerBarComponent', () => {
     await render();
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Impossible de charger la piste.');
   });
+  it('affiche une aide « Raccourcis » listant Espace, ← →, ↑ ↓, N, P', async () => {
+    player.currentTrack.set(track);
+    await render();
+    const details = el.querySelector('details.shortcuts') as HTMLDetailsElement;
+    expect(details).not.toBeNull();
+    expect(details.querySelector('summary')?.textContent?.trim()).toBe('Raccourcis');
+    const keys = Array.from(details.querySelectorAll('kbd')).map((k) => k.textContent?.trim());
+    expect(keys).toEqual(['Espace', '←', '→', '↑', '↓', 'N', 'P']);
+    expect(details.querySelectorAll('li').length).toBe(5);
+    expect(details.open).toBe(false);
+  });
 });

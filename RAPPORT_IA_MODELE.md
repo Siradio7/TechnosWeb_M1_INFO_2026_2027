@@ -392,3 +392,16 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - En mode aléatoire sans piste sélectionnée, la dernière piste n'était jamais tirée.
   - Corrections en plus : les requêtes obsolètes sont annulées, et l'erreur est effacée lors d'un arrêt.
 * **Vérifications :** 72 tests ajoutés (service, `formatTime`, barre, AppComponent, page des pistes). Frontend : 159 tests sur 159 réussis, et `ng build` réussit.
+
+## F3 — Raccourcis clavier et Media Session API
+
+* **Objectif :** piloter le lecteur au clavier et l'intégrer au système d'exploitation (écran de verrouillage, touches multimédia).
+* **Modifications apportées :**
+  - `shared/services/keyboard-shortcuts.service.ts` : un seul écouteur `keydown` sur `document`.
+    - Espace pour lecture et pause, ←/→ pour reculer ou avancer de 5 s, ↑/↓ pour le volume, N/P pour suivant et précédent.
+    - `preventDefault()` n'est appelé que si la touche est traitée.
+    - Les raccourcis sont ignorés dans les champs de saisie, avec Ctrl/Cmd/Alt, sur les éléments que la touche Espace active nativement (bouton, lien, `<summary>`, rôles ARIA) et pour les flèches sur les curseurs ARIA.
+  - `shared/services/media-session.service.ts` : enregistrement des actions avec `navigator.mediaSession.setActionHandler` (play, pause, nexttrack, previoustrack, seekto, seekbackward, seekforward), `MediaMetadata`, `playbackState` et `setPositionState`, mis à jour par des `effect()`. Le service ne fait rien si l'API est absente.
+  - `components/app/app.ts` instancie les deux services, et la barre de lecture affiche une aide « Raccourcis ».
+* **Défauts trouvés par le sous-agent de test, puis corrigés :** la touche Espace lançait la lecture au lieu d'ouvrir l'aide (`<summary>`) ou d'activer un élément `role="button"`.
+* **Vérifications :** 68 tests ajoutés. Frontend : 227 tests sur 227 réussis, et `ng build` réussit.

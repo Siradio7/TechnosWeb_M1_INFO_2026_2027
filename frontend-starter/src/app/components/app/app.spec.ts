@@ -6,6 +6,8 @@ import { AppComponent } from './app';
 import { AuthService } from '../../shared/services/auth.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { User } from '../../shared/models/user.model';
+import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcuts.service';
+import { MediaSessionService } from '../../shared/services/media-session.service';
 
 describe('AppComponent (F2)', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -85,5 +87,34 @@ describe('AppComponent (F2)', () => {
     expect(auth.logout).toHaveBeenCalledTimes(1);
     expect(calls).toEqual(['player.reset', 'auth.logout']);
     expect(nav).toHaveBeenCalledWith('/login');
+  });
+  it('instancie KeyboardShortcutsService et MediaSessionService au démarrage', () => {
+    TestBed.resetTestingModule();
+    const kb = vi.fn();
+    const ms = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: PlayerService, useValue: player },
+        { provide: KeyboardShortcutsService, useFactory: () => (kb(), {}) },
+        { provide: MediaSessionService, useFactory: () => (ms(), {}) },
+      ],
+    });
+    TestBed.createComponent(AppComponent);
+    expect(kb).toHaveBeenCalledTimes(1);
+    expect(ms).toHaveBeenCalledTimes(1);
+  });
+
+  it("l'écouteur clavier est actif après création du composant", () => {
+    const togglePlay = vi.fn();
+    Object.assign(player, { queue: signal([{ id: 'a' }]), togglePlay });
+    // fixture déjà créée dans beforeEach : le service réel est instancié
+    expect(TestBed.inject(KeyboardShortcutsService)).toBeInstanceOf(KeyboardShortcutsService);
+    const e = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(e);
+    expect(togglePlay).toHaveBeenCalledTimes(1);
+    expect(e.defaultPrevented).toBe(true);
   });
 });
