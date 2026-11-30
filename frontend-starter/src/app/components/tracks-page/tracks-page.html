@@ -1,128 +1,170 @@
-<section>
-  <div class="hero">
-    <p class="eyebrow">MA BIBLIOTHÈQUE</p>
-    <h1>Backing tracks</h1>
-    <p>Importez, retrouvez et écoutez vos morceaux de travail.</p>
+<section class="library">
+  <!-- En-tête de page -->
+  <header class="page-head">
+    <div>
+      <p class="section-label">Ma bibliothèque</p>
+      <h1 class="page-title">Morceaux</h1>
+      <p class="page-count">{{ total() }} morceau{{ total() > 1 ? 'x' : '' }}</p>
+    </div>
+    <div class="head-actions">
+      <label class="search">
+        <span class="sr-only">Rechercher dans la bibliothèque</span>
+        <app-icon name="search" [size]="18" />
+        <input #searchInput type="search" [value]="query()" (input)="onSearch($event)" placeholder="Rechercher" />
+      </label>
+      @if (pages() <= 1 && !query()) {
+        <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
+      }
+      <button #importButton type="button" class="btn-primary with-icon" (click)="openUpload()">
+        <app-icon name="plus" [size]="18" /> Importer
+      </button>
+    </div>
+  </header>
+
+  <div class="play-actions">
+    <button type="button" class="btn-play-all" (click)="playAll()" [disabled]="filteredTracks().length === 0" aria-label="Tout lire">
+      <app-icon name="play" [size]="24" />
+    </button>
+    <button type="button" class="btn-icon" (click)="playShuffled()" [disabled]="filteredTracks().length === 0" aria-label="Lecture aléatoire">
+      <app-icon name="shuffle" />
+    </button>
   </div>
 
-  <div class="grid">
-    <!-- Formulaire d'upload multipart -->
-    <article class="card upload-card">
-      <h2>Importer un morceau</h2>
-      
-      <label>
-        Titre de la piste
-        <input [formControl]="title" [disabled]="uploading()" placeholder="Titre personnalisé (facultatif)" />
-      </label>
+  @if (loading()) {
+    <p class="muted" role="status">Chargement des pistes en cours…</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
 
-      <label>
-        Fichier audio (MP3, WAV, OGG, M4A - max 25 Mo)
-        <input #fileInput type="file" [disabled]="uploading()" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,.mp3,.wav,.ogg,.m4a" (change)="choose($event)" />
-      </label>
+  @if (tracks().length === 0) {
+    @if (!loading() && !error()) {
+      <div class="empty-state">
+        <app-icon name="wave" [size]="40" />
+        <p>Votre bibliothèque est vide.</p>
+        <button type="button" class="btn-primary" (click)="openUpload()">Importer un morceau</button>
+      </div>
+    }
+  } @else if (filteredTracks().length === 0) {
+    <div class="empty-state">
+      <p>Aucun morceau ne correspond à « {{ query() }} ».</p>
+      <button type="button" class="btn-secondary" (click)="clearSearch()">Effacer la recherche</button>
+    </div>
+  } @else {
+    <table class="tracks-table">
+      <caption class="sr-only">Morceaux de la bibliothèque</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="col-num">#</th>
+          <th scope="col">Titre</th>
+          <th scope="col" class="col-format">Format</th>
+          <th scope="col" class="col-date">Ajouté le</th>
+          <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (track of filteredTracks(); track track.id; let i = $index) {
+          @let current = player.currentTrack()?.id === track.id;
+          <tr class="track-item" [class.active]="current" [attr.aria-current]="current ? 'true' : null">
+            <td class="col-num">
+              @if (current) {
+                <span class="now"><app-icon name="wave" [size]="18" /><span class="sr-only">En cours de lecture</span></span>
+              } @else {
+                {{ rowNumber(track) }}
+              }
+            </td>
+            <td>
+              <div class="title-cell">
+                <span class="thumb"><app-icon name="wave" [size]="20" /></span>
+                <div class="title-text">
+                  <b class="track-title">{{ track.title }}</b>
+                  <small class="muted">{{ track.originalName }} · {{ formatSize(track.size) }}</small>
+                </div>
+              </div>
+            </td>
+            <td class="col-format"><span class="badge">{{ formatMime(track.mimeType, track.originalName) }}</span></td>
+            <td class="col-date muted">{{ formatDate(track.createdAt) }}</td>
+            <td class="col-actions">
+              <div class="row-actions">
+                <button type="button" class="btn-icon" (click)="player.playTrack(track)" [attr.aria-label]="'Lire ' + track.title">
+                  <app-icon name="play" />
+                </button>
+                <button type="button" class="btn-icon" (click)="player.enqueue(track)" [attr.aria-label]="'Ajouter ' + track.title + ' à la file'">
+                  <app-icon name="queue-add" />
+                </button>
+                <button type="button" class="btn-icon" (click)="deleteTrack(track)" [disabled]="deletingTrackId() !== null" [attr.aria-label]="'Supprimer ' + track.title">
+                  @if (deletingTrackId() === track.id) { <span class="spinner" aria-hidden="true"></span> } @else { <app-icon name="trash" /> }
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
 
-      @if (file) {
-        <p class="file-info">
-          Sélectionné : <b>{{ file.name }}</b> ({{ formatSize(file.size) }})
-        </p>
-      }
+  @if (pages() > 1 || query()) {
+    <nav class="pager" aria-label="Pagination">
+      <button type="button" class="btn-icon" (click)="go(page() - 1)" [disabled]="page() <= 1 || loading()" aria-label="Page précédente">
+        <app-icon name="previous" />
+      </button>
+      <span>Page {{ page() }} sur {{ pages() }}</span>
+      <button type="button" class="btn-icon" (click)="go(page() + 1)" [disabled]="page() >= pages() || loading()" aria-label="Page suivante">
+        <app-icon name="next" />
+      </button>
+      <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
+    </nav>
+  }
 
-      <!-- État 2 : Progression de l'upload en cours avec barre et pourcentage -->
-      @if (uploading()) {
-        <div class="progress-box">
-          <div class="progress-bar-container">
-            <div class="progress-bar" [style.width.%]="uploadProgress() ?? 0"></div>
-          </div>
-          <div class="progress-text">
-            <span>Téléversement vers le serveur…</span>
-            <b>{{ uploadProgress() ?? 0 }}%</b>
-          </div>
+  <!-- Fenêtre modale d'import -->
+  <dialog #uploadDialog class="upload-dialog" aria-labelledby="upload-title" (cancel)="onDialogCancel($event)">
+    <div class="dialog-head">
+      <h2 id="upload-title">Importer un morceau</h2>
+      <button type="button" class="btn-icon" (click)="closeUpload()" [disabled]="uploading()" aria-label="Fermer">
+        <app-icon name="close" />
+      </button>
+    </div>
+
+    <label>
+      Titre de la piste
+      <input [formControl]="title" [disabled]="uploading()" placeholder="Titre personnalisé (facultatif)" />
+    </label>
+
+    <label>
+      Fichier audio (MP3, WAV, OGG, M4A - max 25 Mo)
+      <input #fileInput type="file" class="file-input" [disabled]="uploading()" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,.mp3,.wav,.ogg,.m4a" (change)="choose($event)" />
+    </label>
+
+    @if (file) {
+      <p class="file-info">Sélectionné : <b>{{ file.name }}</b> ({{ formatSize(file.size) }})</p>
+    }
+
+    <!-- État 2 : progression de l'envoi -->
+    @if (uploading()) {
+      <div class="progress-box">
+        <div class="progress-bar-container">
+          <div class="progress-bar" [style.width.%]="uploadProgress() ?? 0"></div>
         </div>
-      }
+        <div class="progress-text">
+          <span>Téléversement vers le serveur…</span>
+          <b>{{ uploadProgress() ?? 0 }}%</b>
+        </div>
+      </div>
+    }
 
-      <button type="button" (click)="upload(fileInput)" [disabled]="!file || uploading()">
+    <!-- État 3 : réussite / État 4 : échec -->
+    @if (uploadSuccess()) {
+      <p class="success-message">{{ uploadSuccess() }}</p>
+    }
+    @if (uploadError()) {
+      <p class="error" role="alert">{{ uploadError() }}</p>
+    }
+
+    <div class="dialog-actions">
+      <button type="button" class="btn-secondary" (click)="closeUpload()" [disabled]="uploading()">Annuler</button>
+      <button type="button" class="btn-primary" (click)="upload(fileInput)" [disabled]="!file || uploading()">
         @if (uploading()) { Envoi en cours ({{ uploadProgress() ?? 0 }}%)… } @else { Envoyer le morceau }
       </button>
-
-      <!-- État 3 : Réussite -->
-      @if (uploadSuccess()) {
-        <p class="success-message">{{ uploadSuccess() }}</p>
-      }
-      <!-- État 4 : Échec -->
-      @if (uploadError()) {
-        <p class="error">{{ uploadError() }}</p>
-      }
-    </article>
-
-    <!-- Liste des pistes -->
-    <article class="card">
-      <div class="row">
-        <h2>Mes pistes ({{ tracks().length }})</h2>
-        <button type="button" (click)="load()" [disabled]="loading()">Actualiser</button>
-      </div>
-
-      @if (loading()) {
-        <p>Chargement des pistes en cours…</p>
-      }
-      @if (error()) {
-        <p class="error">{{ error() }}</p>
-      }
-
-      <!-- Cards de pistes -->
-      <div class="tracks-list">
-        @for (track of tracks(); track track.id) {
-          <div
-            class="track-item"
-            [class.active]="player.currentTrack()?.id === track.id"
-            [attr.aria-current]="player.currentTrack()?.id === track.id ? 'true' : null">
-            <div class="track-info">
-              <div class="track-header">
-                <span class="badge">{{ formatMime(track.mimeType) }}</span>
-                <b class="track-title">{{ track.title }}</b>
-              </div>
-              <small class="track-meta">
-                {{ track.originalName }} · {{ formatSize(track.size) }} · Ajouté le {{ formatDate(track.createdAt) }}
-              </small>
-            </div>
-
-            <div class="track-actions">
-              <button
-                type="button"
-                class="btn-play"
-                (click)="player.playTrack(track)"
-                [attr.aria-label]="'Lire ' + track.title">
-                ▶ Lire
-              </button>
-              <button
-                type="button"
-                class="btn-enqueue"
-                (click)="player.enqueue(track)"
-                [attr.aria-label]="'Ajouter ' + track.title + ' à la file'">
-                ＋ Ajouter à la file
-              </button>
-              <button
-                type="button"
-                class="btn-delete"
-                (click)="deleteTrack(track)"
-                [disabled]="deletingTrackId() !== null"
-                [attr.aria-label]="'Supprimer ' + track.title">
-                @if (deletingTrackId() === track.id) { ⏳ } @else { 🗑 }
-              </button>
-            </div>
-          </div>
-        } @empty {
-          @if (!loading() && !error()) {
-            <p class="empty-state">Aucune piste dans votre bibliothèque. Utilisez le formulaire pour en importer une !</p>
-          }
-        }
-      </div>
-
-      <!-- Contrôles de pagination serveur -->
-      <div class="pager">
-        <button type="button" (click)="go(page() - 1)" [disabled]="page() <= 1 || loading()">Précédent</button>
-        <span>Page {{ page() }} sur {{ pages() }}</span>
-        <button type="button" (click)="go(page() + 1)" [disabled]="page() >= pages() || loading()">Suivant</button>
-      </div>
-    </article>
-  </div>
+    </div>
+  </dialog>
 </section>
-

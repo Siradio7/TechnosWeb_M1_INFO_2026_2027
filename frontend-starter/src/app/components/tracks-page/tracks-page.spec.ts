@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
+import { HttpEvent, HttpEventType, HttpResponse } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TracksPageComponent } from './tracks-page';
 import { TrackService } from '../../shared/services/track.service';
@@ -26,6 +27,9 @@ describe('TracksPageComponent (F2)', () => {
     playTrack: ReturnType<typeof vi.fn>;
     enqueue: ReturnType<typeof vi.fn>;
     removeFromQueue: ReturnType<typeof vi.fn>;
+    playQueue: ReturnType<typeof vi.fn>;
+    shuffle: ReturnType<typeof signal<boolean>>;
+    toggleShuffle: ReturnType<typeof vi.fn>;
   };
   let snackBar: { open: ReturnType<typeof vi.fn> };
   const items = [t('a'), t('b')];
@@ -49,6 +53,9 @@ describe('TracksPageComponent (F2)', () => {
       playTrack: vi.fn(),
       enqueue: vi.fn(),
       removeFromQueue: vi.fn(),
+      playQueue: vi.fn(),
+      shuffle: signal(false),
+      toggleShuffle: vi.fn(),
     };
     snackBar = { open: vi.fn() };
     vi.spyOn(console, 'debug').mockImplementation(() => undefined);
@@ -117,5 +124,568 @@ describe('TracksPageComponent (F2)', () => {
     btn('Supprimer Titre b').click();
     expect(trackService.delete).not.toHaveBeenCalled();
     expect(player.removeFromQueue).not.toHaveBeenCalled();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* UI2 — bibliothèque « studio sombre »                                */
+/* ------------------------------------------------------------------ */
+
+const mk = (id: string, extra: Partial<Track> = {}): Track => ({
+  id,
+  title: `Titre ${id}`,
+  originalName: `${id}.mp3`,
+  mimeType: 'audio/mpeg',
+  size: 2048,
+  createdAt: '2026-10-01T12:00:00.000Z',
+  ...extra,
+});
+
+type ListResponse = { items: Track[]; page: number; limit: number; total: number; pages: number };
+
+describe('TracksPageComponent (UI2 bibliothèque)', () => {
+  let fixture: ComponentFixture<TracksPageComponent>;
+  let comp: TracksPageComponent;
+  let el: HTMLElement;
+  let trackService: { list: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; upload: ReturnType<typeof vi.fn> };
+  let player: {
+    currentTrack: ReturnType<typeof signal<Track | null>>;
+    playTrack: ReturnType<typeof vi.fn>;
+    enqueue: ReturnType<typeof vi.fn>;
+    removeFromQueue: ReturnType<typeof vi.fn>;
+    playQueue: ReturnType<typeof vi.fn>;
+    shuffle: ReturnType<typeof signal<boolean>>;
+    toggleShuffle: ReturnType<typeof vi.fn>;
+  };
+  let snackBar: { open: ReturnType<typeof vi.fn> };
+  const originalConfirm = window.confirm;
+
+  const lib = [
+    mk('a', { title: 'Été indien', originalName: 'joe-dassin.mp3', size: 2621440, createdAt: '2026-09-28T12:00:00.000Z' }),
+    mk('b', { title: 'Blues', originalName: 'Fichier-SECRET.wav', mimeType: 'audio/wav' }),
+    mk('c', { title: 'Café noir', originalName: 'cafe.ogg', mimeType: 'audio/ogg' }),
+  ];
+  const resp = (items: Track[], page = 1, pages = 1, total = items.length): ListResponse => ({ items, page, limit: 20, total, pages });
+
+  const render = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+  const btn = (label: string) => el.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement | null;
+  const btnText = (text: string) =>
+    Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
+  const search = () => el.querySelector('input[type="search"]') as HTMLInputElement;
+  const type = async (value: string) => {
+    search().value = value;
+    search().dispatchEvent(new Event('input'));
+    await render();
+  };
+  const dialog = () => el.querySelector('dialog') as HTMLDialogElement;
+  const isOpen = () => dialog().hasAttribute('open');
+  const rows = () => Array.from(el.querySelectorAll('tbody tr.track-item')) as HTMLTableRowElement[];
+
+  const setup = async (list: (page: number, limit: number) => unknown = () => of(resp(lib))) => {
+    trackService = { list: vi.fn(list), delete: vi.fn(() => of(undefined)), upload: vi.fn() };
+    player = {
+      currentTrack: signal<Track | null>(null),
+      playTrack: vi.fn(),
+      enqueue: vi.fn(),
+      removeFromQueue: vi.fn(),
+      playQueue: vi.fn(),
+      shuffle: signal(false),
+      toggleShuffle: vi.fn(),
+    };
+    snackBar = { open: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [TracksPageComponent],
+      providers: [
+        { provide: TrackService, useValue: trackService },
+        { provide: PlayerService, useValue: player },
+        { provide: MatSnackBar, useValue: snackBar },
+      ],
+    });
+    fixture = TestBed.createComponent(TracksPageComponent);
+    comp = fixture.componentInstance;
+    el = fixture.nativeElement;
+    await render();
+  };
+
+  /** Sélectionne un fichier valide dans le formulaire du dialog. */
+  const pickFile = async (file = new File(['x'], 'son.mp3', { type: 'audio/mpeg' })) => {
+    const input = el.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await render();
+  };
+
+  beforeEach(() => {
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.confirm = vi.fn(() => true) as unknown as typeof window.confirm;
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    window.confirm = originalConfirm;
+  });
+
+  describe('chargement et compteur', () => {
+    it('demande la liste avec limit 20', async () => {
+      await setup();
+      expect(trackService.list).toHaveBeenCalledWith(1, 20);
+    });
+
+    it('TrackService.list envoie limit=20 dans la requête HTTP', async () => {
+      const { provideHttpClient } = await import('@angular/common/http');
+      const { provideHttpClientTesting, HttpTestingController } = await import('@angular/common/http/testing');
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const service = TestBed.inject(TrackService);
+      service.list(2, 20).subscribe();
+      const req = TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/tracks');
+      expect(req.request.params.get('limit')).toBe('20');
+      expect(req.request.params.get('page')).toBe('2');
+      req.flush(resp([]));
+    });
+
+    it('affiche le total de l’API avec accord pluriel', async () => {
+      await setup(() => of(resp(lib, 1, 3, 42)));
+      expect(comp.total()).toBe(42);
+      expect(el.querySelector('.page-count')?.textContent?.trim()).toBe('42 morceaux');
+    });
+
+    it('accorde au singulier pour 1 et 0', async () => {
+      await setup(() => of(resp([lib[0]])));
+      expect(el.querySelector('.page-count')?.textContent?.trim()).toBe('1 morceau');
+      TestBed.resetTestingModule();
+      await setup(() => of(resp([])));
+      expect(el.querySelector('.page-count')?.textContent?.trim()).toBe('0 morceau');
+    });
+  });
+
+  describe('recherche', () => {
+    it('a un champ search avec un label sr-only', async () => {
+      await setup();
+      const label = search().closest('label')!;
+      expect(label.querySelector('.sr-only')?.textContent?.trim()).toBe('Rechercher dans la bibliothèque');
+    });
+
+    it('filtre insensible à la casse et aux accents (« ete » trouve « Été indien »)', async () => {
+      await setup();
+      await type('ete');
+      expect(rows().map((r) => r.querySelector('.track-title')?.textContent)).toEqual(['Été indien']);
+      await type('CAFÉ');
+      expect(rows().map((r) => r.querySelector('.track-title')?.textContent)).toEqual(['Café noir']);
+    });
+
+    it('filtre aussi sur le nom de fichier', async () => {
+      await setup();
+      await type('secret');
+      expect(rows().map((r) => r.querySelector('.track-title')?.textContent)).toEqual(['Blues']);
+    });
+
+    it('aucun résultat : message et bouton « Effacer la recherche » qui vide la recherche', async () => {
+      await setup();
+      await type('zzz');
+      expect(rows().length).toBe(0);
+      expect(el.textContent).toContain('Aucun morceau ne correspond à « zzz ».');
+      btnText('Effacer la recherche')!.click();
+      await render();
+      expect(comp.query()).toBe('');
+      expect(search().value).toBe('');
+      expect(rows().length).toBe(3);
+    });
+
+    it('le filtre reste appliqué après un changement de page', async () => {
+      const p2 = [mk('d', { title: 'Été 85' }), mk('e', { title: 'Hiver' })];
+      await setup((page) => of(page === 1 ? resp(lib, 1, 2, 5) : resp(p2, 2, 2, 5)));
+      await type('ete');
+      btn('Page suivante')!.click();
+      await render();
+      expect(rows().map((r) => r.querySelector('.track-title')?.textContent)).toEqual(['Été 85']);
+      expect(search().value).toBe('ete');
+    });
+  });
+
+  describe('Tout lire / Lecture aléatoire', () => {
+    it('« Tout lire » joue les pistes filtrées depuis l’index 0', async () => {
+      await setup();
+      btn('Tout lire')!.click();
+      expect(player.playQueue).toHaveBeenCalledWith(lib, 0);
+      await type('secret');
+      btn('Tout lire')!.click();
+      expect(player.playQueue).toHaveBeenLastCalledWith([lib[1]], 0);
+    });
+
+    it('« Tout lire » et « Lecture aléatoire » sont désactivés si la liste filtrée est vide', async () => {
+      await setup();
+      expect(btn('Tout lire')!.disabled).toBe(false);
+      await type('zzz');
+      expect(btn('Tout lire')!.disabled).toBe(true);
+      expect(btn('Lecture aléatoire')!.disabled).toBe(true);
+      comp.playAll();
+      comp.playShuffled();
+      expect(player.playQueue).not.toHaveBeenCalled();
+    });
+
+    it('« Lecture aléatoire » active l’aléatoire puis joue à un index aléatoire', async () => {
+      await setup();
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      btn('Lecture aléatoire')!.click();
+      expect(player.toggleShuffle).toHaveBeenCalledTimes(1);
+      expect(player.playQueue).toHaveBeenCalledWith(lib, 1);
+    });
+
+    it('ne bascule pas l’aléatoire s’il est déjà actif', async () => {
+      await setup();
+      player.shuffle.set(true);
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      btn('Lecture aléatoire')!.click();
+      expect(player.toggleShuffle).not.toHaveBeenCalled();
+      expect(player.playQueue).toHaveBeenCalledWith(lib, 0);
+    });
+
+    it('l’index aléatoire reste dans les bornes (Math.random proche de 1) et respecte le filtre', async () => {
+      await setup();
+      await type('a'); // Été indien (joe-dassin), Café noir, Blues? -> on filtre
+      const filtered = comp.filteredTracks();
+      vi.spyOn(Math, 'random').mockReturnValue(0.9999999);
+      btn('Lecture aléatoire')!.click();
+      const [list, index] = player.playQueue.mock.calls[0];
+      expect(list).toEqual(filtered);
+      expect(index).toBe(filtered.length - 1);
+    });
+  });
+
+  describe('tableau', () => {
+    it('a une caption sr-only et des th scope="col"', async () => {
+      await setup();
+      const table = el.querySelector('table')!;
+      expect(table.querySelector('caption')?.classList.contains('sr-only')).toBe(true);
+      const ths = Array.from(table.querySelectorAll('thead th'));
+      expect(ths.every((th) => th.getAttribute('scope') === 'col')).toBe(true);
+      expect(ths.map((th) => th.textContent?.trim())).toEqual(['#', 'Titre', 'Format', 'Ajouté le', 'Actions']);
+      expect(ths[4].querySelector('.sr-only')?.textContent).toBe('Actions');
+    });
+
+    it('numérote les lignes (page−1)×20+index+1 sur la page 2', async () => {
+      await setup((page) => of(page === 1 ? resp(lib, 1, 2, 23) : resp(lib, 2, 2, 23)));
+      expect(rows()[0].querySelector('.col-num')?.textContent?.trim()).toBe('1');
+      btn('Page suivante')!.click();
+      await render();
+      expect(trackService.list).toHaveBeenLastCalledWith(2, 20);
+      expect(rows().map((r) => r.querySelector('.col-num')?.textContent?.trim())).toEqual(['21', '22', '23']);
+    });
+
+    it('affiche « nomFichier · X,Y Mo », le format et la date française', async () => {
+      await setup();
+      const r = rows()[0];
+      expect(r.querySelector('small')?.textContent?.trim()).toBe('joe-dassin.mp3 · 2,5 Mo');
+      expect(r.querySelector('.col-format')?.textContent?.trim()).toBe('MP3');
+      expect(r.querySelector('.col-date')?.textContent?.trim()).toBe('28 sept. 2026');
+      expect(rows()[1].querySelector('.col-format')?.textContent?.trim()).toBe('WAV');
+      expect(rows()[2].querySelector('.col-format')?.textContent?.trim()).toBe('OGG');
+    });
+
+    it('piste en cours : icône + « En cours de lecture » sr-only et aria-current', async () => {
+      await setup();
+      player.currentTrack.set(lib[1]);
+      await render();
+      const cell = rows()[1].querySelector('.col-num')!;
+      expect(cell.querySelector('.sr-only')?.textContent).toBe('En cours de lecture');
+      expect(cell.querySelector('app-icon')).not.toBeNull();
+      expect(cell.textContent).not.toContain('2');
+      expect(rows()[1].getAttribute('aria-current')).toBe('true');
+      expect(rows()[0].hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('boutons icône nommés par piste ; icônes décoratives masquées', async () => {
+      await setup();
+      for (const tr of lib) {
+        expect(btn(`Lire ${tr.title}`)).not.toBeNull();
+        expect(btn(`Ajouter ${tr.title} à la file`)).not.toBeNull();
+        expect(btn(`Supprimer ${tr.title}`)).not.toBeNull();
+      }
+      const svgs = Array.from(el.querySelectorAll('svg'));
+      expect(svgs.length).toBeGreaterThan(0);
+      expect(svgs.every((s) => s.getAttribute('aria-hidden') === 'true')).toBe(true);
+      const unnamed = Array.from(el.querySelectorAll('button')).filter(
+        (b) => !b.getAttribute('aria-label') && !b.textContent?.trim(),
+      );
+      expect(unnamed).toEqual([]);
+    });
+
+    it('« Supprimer » est désactivé pendant une suppression', async () => {
+      await setup();
+      const pending = new Subject<void>();
+      trackService.delete.mockReturnValue(pending);
+      btn('Supprimer Été indien')!.click();
+      await render();
+      expect(btn('Supprimer Blues')!.disabled).toBe(true);
+      expect(btn('Supprimer Été indien')!.disabled).toBe(true);
+      pending.next();
+      pending.complete();
+      await render();
+      expect(btn('Supprimer Blues')!.disabled).toBe(false);
+    });
+
+    it('supprimer le dernier élément d’une page > 1 revient à la page précédente avec un SnackBar', async () => {
+      await setup((page) => of(page === 1 ? resp(lib, 1, 2, 21) : resp([mk('z')], 2, 2, 21)));
+      btn('Page suivante')!.click();
+      await render();
+      expect(rows()[0].querySelector('.col-num')?.textContent?.trim()).toBe('21');
+      btn('Supprimer Titre z')!.click();
+      await render();
+      expect(comp.page()).toBe(1);
+      expect(trackService.list).toHaveBeenLastCalledWith(1, 20);
+      expect(snackBar.open).toHaveBeenCalled();
+      expect(player.removeFromQueue).toHaveBeenCalledWith('z');
+    });
+  });
+
+  describe('fenêtre d’import', () => {
+    it('« Importer » ouvre le dialog via showModal quand il existe', async () => {
+      await setup();
+      const d = dialog();
+      const showModal = vi.fn(() => d.setAttribute('open', ''));
+      Object.defineProperty(d, 'showModal', { value: showModal, configurable: true });
+      btnText('Importer')!.click();
+      expect(showModal).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(true);
+    });
+
+    it('repli sur l’attribut open si showModal est absent', async () => {
+      await setup();
+      Object.defineProperty(dialog(), 'showModal', { value: undefined, configurable: true });
+      Object.defineProperty(dialog(), 'close', { value: undefined, configurable: true });
+      btnText('Importer')!.click();
+      expect(isOpen()).toBe(true);
+      btnText('Annuler')!.click();
+      expect(isOpen()).toBe(false);
+    });
+
+    it('titre h2 relié par aria-labelledby', async () => {
+      await setup();
+      const id = dialog().getAttribute('aria-labelledby')!;
+      const h2 = el.querySelector(`#${id}`)!;
+      expect(h2.tagName).toBe('H2');
+      expect(h2.textContent?.trim()).toBe('Importer un morceau');
+    });
+
+    it('se ferme par Annuler, Fermer et Échap (cancel) et rend le focus à « Importer »', async () => {
+      await setup();
+      const importBtn = btnText('Importer')!;
+      for (const close of [
+        () => btnText('Annuler')!.click(),
+        () => btn('Fermer')!.click(),
+        () => dialog().dispatchEvent(new Event('cancel', { cancelable: true })),
+      ]) {
+        importBtn.click();
+        await render();
+        expect(isOpen()).toBe(true);
+        (el.querySelector('dialog input') as HTMLInputElement).focus();
+        close();
+        await render();
+        expect(isOpen()).toBe(false);
+        expect(document.activeElement).toBe(importBtn);
+      }
+    });
+
+    it('fermeture bloquée pendant un envoi (cancel empêché, Annuler/Fermer désactivés)', async () => {
+      await setup();
+      const pending = new Subject<HttpEvent<Track>>();
+      trackService.upload.mockReturnValue(pending);
+      btnText('Importer')!.click();
+      await pickFile();
+      btnText('Envoyer le morceau')!.click();
+      await render();
+      expect(comp.uploading()).toBe(true);
+      const ev = new Event('cancel', { cancelable: true });
+      dialog().dispatchEvent(ev);
+      await render();
+      expect(ev.defaultPrevented).toBe(true);
+      expect(isOpen()).toBe(true);
+      expect(btnText('Annuler')!.disabled).toBe(true);
+      expect(btn('Fermer')!.disabled).toBe(true);
+      comp.closeUpload();
+      expect(isOpen()).toBe(true);
+    });
+
+    it('progression 0–100 % puis fermeture automatique après succès (SnackBar + rechargement avant)', async () => {
+      await setup();
+      const pending = new Subject<HttpEvent<Track>>();
+      trackService.upload.mockReturnValue(pending);
+      const importBtn = btnText('Importer')!;
+      importBtn.click();
+      await pickFile();
+      btnText('Envoyer le morceau')!.click();
+      await render();
+      expect(el.querySelector('.progress-text b')?.textContent).toBe('0%');
+      pending.next({ type: HttpEventType.UploadProgress, loaded: 50, total: 100 } as HttpEvent<Track>);
+      await render();
+      expect(el.querySelector('.progress-text b')?.textContent).toBe('50%');
+      expect(isOpen()).toBe(true);
+      const order: string[] = [];
+      snackBar.open.mockImplementation(() => order.push('snack'));
+      trackService.list.mockImplementation(() => {
+        order.push('load');
+        return of(resp(lib));
+      });
+      const closeSpy = vi.spyOn(comp, 'closeUpload').mockImplementation(function (this: TracksPageComponent) {
+        order.push('close');
+        closeSpy.mockRestore();
+        return comp.closeUpload();
+      });
+      pending.next(new HttpResponse({ body: mk('n', { title: 'Nouveau' }) }));
+      await render();
+      expect(order).toEqual(['snack', 'load', 'close']);
+      expect(isOpen()).toBe(false);
+      expect(document.activeElement).toBe(importBtn);
+    });
+
+    it('double soumission impossible pendant l’envoi', async () => {
+      await setup();
+      trackService.upload.mockReturnValue(new Subject());
+      btnText('Importer')!.click();
+      await pickFile();
+      const send = btnText('Envoyer le morceau')!;
+      send.click();
+      await render();
+      comp.upload(el.querySelector('input[type="file"]') as HTMLInputElement);
+      expect(trackService.upload).toHaveBeenCalledTimes(1);
+      expect((el.querySelector('input[type="file"]') as HTMLInputElement).disabled).toBe(true);
+    });
+
+    it('le dialog reste ouvert sur un échec d’envoi avec message d’erreur', async () => {
+      await setup();
+      trackService.upload.mockReturnValue(throwError(() => ({ error: { message: 'Trop gros' } })));
+      btnText('Importer')!.click();
+      await pickFile();
+      btnText('Envoyer le morceau')!.click();
+      await render();
+      expect(isOpen()).toBe(true);
+      expect(el.querySelector('dialog [role="alert"]')?.textContent).toContain('Trop gros');
+    });
+
+    it('validation locale : > 25 Mo et format refusés', async () => {
+      await setup();
+      btnText('Importer')!.click();
+      const big = new File(['x'], 'gros.mp3', { type: 'audio/mpeg' });
+      Object.defineProperty(big, 'size', { value: 26 * 1024 * 1024 });
+      await pickFile(big);
+      expect(comp.uploadError()).toContain('25 Mo');
+      await pickFile(new File(['x'], 'doc.pdf', { type: 'application/pdf' }));
+      expect(comp.uploadError()).toContain('Format');
+      expect(btnText('Envoyer le morceau')!.disabled).toBe(true);
+    });
+
+    it('[défaut] rouvrir le dialog après un succès ne réaffiche pas l’ancien message de réussite', async () => {
+      await setup();
+      trackService.upload.mockReturnValue(of(new HttpResponse({ body: mk('n', { title: 'Nouveau' }) })));
+      btnText('Importer')!.click();
+      await pickFile();
+      btnText('Envoyer le morceau')!.click();
+      await render();
+      expect(isOpen()).toBe(false);
+      btnText('Importer')!.click();
+      await render();
+      expect(el.querySelector('dialog .success-message')).toBeNull();
+    });
+  });
+
+  describe('état vide et pagination', () => {
+    it('bibliothèque vide : message + bouton « Importer un morceau » qui ouvre le dialog', async () => {
+      await setup(() => of(resp([])));
+      expect(el.textContent).toContain('Votre bibliothèque est vide.');
+      expect(el.querySelector('table')).toBeNull();
+      btnText('Importer un morceau')!.click();
+      expect(isOpen()).toBe(true);
+    });
+
+    it('pas d’état vide pendant le chargement initial ni en cas d’erreur réseau', async () => {
+      const pending = new Subject<ListResponse>();
+      await setup(() => pending);
+      expect(el.textContent).not.toContain('Votre bibliothèque est vide.');
+      expect(el.querySelector('[role="status"]')).not.toBeNull();
+      pending.error({ error: { message: 'Serveur injoignable' } });
+      await render();
+      expect(el.textContent).not.toContain('Votre bibliothèque est vide.');
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Serveur injoignable');
+    });
+
+    it('une seule page sans recherche : pagination masquée, « Actualiser » dans l’en-tête', async () => {
+      await setup();
+      expect(el.querySelector('nav.pager')).toBeNull();
+      const refresh = el.querySelector('.page-head') && btnText('Actualiser');
+      expect(refresh).toBeTruthy();
+      expect(el.querySelector('.page-head')!.contains(refresh as Node)).toBe(true);
+      (refresh as HTMLButtonElement).click();
+      expect(trackService.list).toHaveBeenCalledTimes(2);
+    });
+
+    it('une seule page avec recherche : pagination visible', async () => {
+      await setup();
+      await type('blu');
+      expect(el.querySelector('nav.pager')).not.toBeNull();
+      expect(el.querySelector('.page-head button.btn-secondary')).toBeNull();
+    });
+
+    it('plusieurs pages : Page X sur Y, bornes et « Actualiser » dans la pagination', async () => {
+      await setup((page) => of(resp(lib, page, 2, 23)));
+      const nav = el.querySelector('nav.pager')!;
+      expect(nav.textContent).toContain('Page 1 sur 2');
+      expect(btn('Page précédente')!.disabled).toBe(true);
+      expect(btn('Page suivante')!.disabled).toBe(false);
+      btn('Page suivante')!.click();
+      await render();
+      expect(nav.textContent).toContain('Page 2 sur 2');
+      expect(btn('Page suivante')!.disabled).toBe(true);
+      const refresh = Array.from(nav.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Actualiser')!;
+      refresh.click();
+      expect(trackService.list).toHaveBeenLastCalledWith(2, 20);
+    });
+  });
+
+  describe('robustesse', () => {
+    it('[défaut] un envoi en cours ne déclenche plus d’effet après destruction du composant', async () => {
+      await setup();
+      const pending = new Subject<HttpEvent<Track>>();
+      trackService.upload.mockReturnValue(pending);
+      btnText('Importer')!.click();
+      await pickFile();
+      btnText('Envoyer le morceau')!.click();
+      await render();
+      fixture.destroy();
+      trackService.list.mockClear();
+      pending.next(new HttpResponse({ body: mk('n') }));
+      expect(trackService.list).not.toHaveBeenCalled();
+      expect(snackBar.open).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('TracksPage CSS (UI2)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('n’utilise aucune couleur codée en dur et masque Format/Ajouté le sous 720 px', async () => {
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      imports: [TracksPageComponent],
+      providers: [
+        { provide: TrackService, useValue: { list: () => of({ items: [], page: 1, limit: 20, total: 0, pages: 1 }) } },
+        { provide: PlayerService, useValue: { currentTrack: signal(null), shuffle: signal(false) } },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+      ],
+    });
+    TestBed.createComponent(TracksPageComponent).detectChanges();
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((s) => s.textContent ?? '')
+      .find((c) => c.includes('.tracks-table'))!;
+    expect(css).toBeTruthy();
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/\b(rgba?|hsla?)\(/);
+    expect(css).not.toMatch(/:\s*(white|black|red|blue|green|gray|grey)\b/);
+    expect(css).toMatch(/@media \(max-width: 720px\)\s*\{[^}]*\.col-format[^,{]*,\s*\.col-date[^{]*\{\s*display: none;?\s*\}/);
   });
 });

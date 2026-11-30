@@ -1,10 +1,20 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HttpEvent, HttpEventType } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
 import { PlayerService } from '../../shared/services/player.service';
+import { IconComponent } from '../../shared/components/icon/icon';
+
+// Nombre de pistes demandées par page (maximum accepté par le backend)
+const PAGE_SIZE = 20;
+
+/** Normalise un texte pour une recherche insensible à la casse et aux accents. */
+function normalize(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
 
 // Types MIME audio autorisés par le backend
 const ALLOWED_MIME_TYPES = new Set([
@@ -30,7 +40,7 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
  * - Suppression de pistes avec confirmation, protection anti-rebond et notifications SnackBar
  */
 @Component({
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, IconComponent],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
@@ -38,6 +48,8 @@ export class TracksPageComponent {
   private readonly service = inject(TrackService);
   private readonly snackBar = inject(MatSnackBar);
   readonly player = inject(PlayerService);
+  /** Les requêtes en cours sont annulées si l'on quitte la page : aucun effet sur un composant détruit. */
+  private readonly destroyRef = inject(DestroyRef);
 
   // État de la liste paginée
   readonly tracks = signal<Track[]>([]);
@@ -46,6 +58,26 @@ export class TracksPageComponent {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly deletingTrackId = signal<string | null>(null);
+  /** Nombre total de pistes renvoyé par l'API. */
+  readonly total = signal(0);
+  /** Taille de page utilisée pour la numérotation des lignes. */
+  readonly pageSize = PAGE_SIZE;
+
+  /** Texte de recherche locale (filtre la page courante). */
+  readonly query = signal('');
+  /** Pistes de la page courante filtrées par titre ou nom de fichier. */
+  readonly filteredTracks = computed(() => {
+    const q = normalize(this.query().trim());
+    if (!q) return this.tracks();
+    return this.tracks().filter(
+      (t) => normalize(t.title).includes(q) || normalize(t.originalName).includes(q),
+    );
+  });
+
+  // Fenêtre d'import et bouton qui l'ouvre (pour restituer le focus)
+  private readonly uploadDialog = viewChild<ElementRef<HTMLDialogElement>>('uploadDialog');
+  private readonly importButton = viewChild<ElementRef<HTMLButtonElement>>('importButton');
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
   // État du formulaire d'upload et progression
   readonly title = new FormControl('', { nonNullable: true });
@@ -108,11 +140,12 @@ export class TracksPageComponent {
     this.loading.set(true);
     this.error.set('');
 
-    this.service.list(this.page()).subscribe({
+    this.service.list(this.page(), PAGE_SIZE).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         console.debug('[TracksPage] Pistes chargées', response.items.length);
         this.tracks.set(response.items);
         this.pages.set(response.pages);
+        this.total.set(response.total);
         this.loading.set(false);
       },
       error: (error: { error?: { message?: string } }) => {
@@ -146,7 +179,7 @@ export class TracksPageComponent {
 
     const trackTitle = this.title.value.trim() || this.file.name;
 
-    this.service.upload(this.file, trackTitle).subscribe({
+    this.service.upload(this.file, trackTitle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (event: HttpEvent<Track>) => {
         if (event.type === HttpEventType.UploadProgress) {
           const percent = event.total ? Math.round((100 * event.loaded) / event.total) : 0;
@@ -168,6 +201,7 @@ export class TracksPageComponent {
           // Retour sur la première page pour visualiser la nouvelle piste
           this.page.set(1);
           this.load();
+          this.closeUpload();
         }
       },
       error: (err: { error?: { message?: string } }) => {
@@ -200,7 +234,7 @@ export class TracksPageComponent {
 
     this.deletingTrackId.set(track.id);
 
-    this.service.delete(track.id).subscribe({
+    this.service.delete(track.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         console.debug('[TracksPage] Piste supprimée', track.id);
         this.deletingTrackId.set(null);
@@ -244,10 +278,73 @@ export class TracksPageComponent {
     });
   }
 
+  /** Met à jour le texte de recherche. */
+  onSearch(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Lit toutes les pistes affichées (filtrées) depuis la première. */
+  playAll(): void {
+    const list = this.filteredTracks();
+    if (list.length) this.player.playQueue(list, 0);
+  }
+
+  /** Active l'aléatoire si besoin puis lance la lecture depuis une piste au hasard. */
+  playShuffled(): void {
+    const list = this.filteredTracks();
+    if (!list.length) return;
+    if (!this.player.shuffle()) this.player.toggleShuffle();
+    this.player.playQueue(list, Math.floor(Math.random() * list.length));
+  }
+
+  /** Ouvre la fenêtre modale d'import (repli sur l'attribut open si showModal est absent). */
+  /** Vide la recherche et rend le focus au champ (le bouton « Effacer » disparaît après le clic). */
+  clearSearch(): void {
+    this.query.set('');
+    this.searchInput()?.nativeElement.focus();
+  }
+
+  /** Position d'une piste dans la page (et non dans la liste filtrée), pour une numérotation stable. */
+  rowNumber(track: Track): number {
+    return (this.page() - 1) * PAGE_SIZE + this.tracks().indexOf(track) + 1;
+  }
+
+  openUpload(): void {
+    const dialog = this.uploadDialog()?.nativeElement;
+    if (!dialog || dialog.open) return;
+    // Un message d'un envoi précédent ne doit pas réapparaître à la réouverture.
+    this.uploadSuccess.set('');
+    this.uploadError.set('');
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
+  /** Ferme la fenêtre d'import (bloqué pendant un envoi) et rend le focus au bouton Importer. */
+  closeUpload(): void {
+    if (this.uploading()) return;
+    const dialog = this.uploadDialog()?.nativeElement;
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') {
+      dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+    this.importButton()?.nativeElement.focus();
+  }
+
+  /** Touche Échap : empêche la fermeture native et passe par closeUpload. */
+  onDialogCancel(event: Event): void {
+    event.preventDefault();
+    this.closeUpload();
+  }
+
   /** Formate une taille en octets en Mo ou Ko lisible. */
   formatSize(bytes: number): string {
     if (bytes >= 1024 * 1024) {
-      return (bytes / (1024 * 1024)).toFixed(1) + ' Mo';
+      return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' Mo';
     }
     return Math.round(bytes / 1024) + ' Ko';
   }
@@ -255,18 +352,20 @@ export class TracksPageComponent {
   /** Formate une date ISO en chaîne lisible en français. */
   formatDate(isoString: string): string {
     return new Date(isoString).toLocaleDateString('fr-FR', {
-      day: '2-digit',
+      day: 'numeric',
       month: 'short',
       year: 'numeric',
     });
   }
 
   /** Simplifie l'affichage du format audio. */
-  formatMime(mime: string): string {
+  formatMime(mime: string, fileName = ''): string {
+    const ext = fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase();
     if (mime.includes('mpeg')) return 'MP3';
     if (mime.includes('wav')) return 'WAV';
     if (mime.includes('ogg')) return 'OGG';
     if (mime.includes('mp4') || mime.includes('m4a')) return 'M4A';
+    if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) return ext.toUpperCase();
     return 'AUDIO';
   }
 

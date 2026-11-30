@@ -517,3 +517,18 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Les CSS de tous les composants existants utilisent les variables du thème.
 * **Défauts trouvés (sous-agent de test et vérification dans le navigateur), puis corrigés :** le message de succès du profil gardait l'ancien vert, avec un contraste de 3,1:1, sous le seuil WCAG AA. La grille de la page des pistes débordait à côté du menu latéral, et les boutons ambre désactivés étaient peu lisibles.
 * **Vérifications :** 55 tests ajoutés. Ils couvrent la coque, les icônes, un garde-fou contre le retour des anciennes couleurs, et le calcul des contrastes WCAG : toutes les paires du thème dépassent 6:1. Frontend : 776 tests sur 776 réussis, et `ng build` réussit. Dans le navigateur, la lecture continue d'une page à l'autre et le visualiseur s'anime.
+
+## Refonte UI — UI2 (bibliothèque)
+
+* **Objectif :** transformer la page « Backing tracks » (formulaire d'import permanent et liste de 5 pistes) en bibliothèque de lecteur de musique.
+* **Modifications apportées (`components/tracks-page/`) :**
+  - Un en-tête « Morceaux » avec le total, une recherche locale insensible à la casse et aux accents, « Actualiser » et « Importer ». Les boutons « Tout lire » et « Lecture aléatoire » jouent uniquement les morceaux filtrés.
+  - Un `<table>` accessible (`caption`, `th scope`) : vignette, titre, fichier et taille au format français, format, date, et boutons icône Lire / Ajouter à la file / Supprimer. La piste en cours porte `aria-current`.
+  - L'import passe dans un `<dialog>` natif (`showModal`), avec la validation et la progression existantes. La fenêtre ne peut pas être fermée pendant un envoi, se ferme après un succès et rend le focus au bouton « Importer ».
+  - Un écran pour une bibliothèque vide, 20 morceaux par page au lieu de 5, et une pagination en icônes.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Le message de réussite d'un envoi précédent réapparaissait à la réouverture de la fenêtre.
+  - Les requêtes d'envoi, de liste et de suppression n'étaient pas annulées quand on quittait la page (`takeUntilDestroyed`).
+  - Pendant une recherche, les numéros de ligne suivaient la liste filtrée au lieu de la bibliothèque.
+  - Le focus était perdu après « Effacer la recherche ».
+* **Vérifications :** 38 tests ajoutés. Frontend : 814 tests sur 814 réussis, et `ng build` réussit. Dans le navigateur, la fenêtre d'import s'ouvre, se ferme avec Échap et rend le focus.
