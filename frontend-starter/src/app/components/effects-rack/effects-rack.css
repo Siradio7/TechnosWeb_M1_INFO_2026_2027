@@ -1,14 +1,14 @@
 :host { display: block; margin-top: 2rem; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.limit, .hint { font-size: 0.9rem; }
+.limit, .hint { font-size: 0.9rem; color: var(--color-text-muted); }
 .list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
 .item { display: flex; gap: 0.5rem; align-items: flex-start; }
 .item app-effect-slot { flex: 1; }
-.handle { cursor: grab; font-size: 1.25rem; padding: 0.5rem 0.25rem; user-select: none; }
-.cdk-drag-preview { box-shadow: 0 4px 12px rgb(0 0 0 / 30%); }
+.handle { color: var(--color-text-muted); cursor: grab; font-size: 1.25rem; padding: 0.5rem 0.25rem; user-select: none; }
+.cdk-drag-preview { box-shadow: 0 4px 12px rgb(0 0 0 / 50%); }
 .cdk-drag-placeholder { opacity: 0.3; }
 .cdk-drop-list-dragging .item:not(.cdk-drag-placeholder) { transition: transform 200ms ease; }
-select:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+select:focus-visible, button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
 /* Texte réservé aux lecteurs d'écran (annonce du nouvel ordre). */
 .sr-only {

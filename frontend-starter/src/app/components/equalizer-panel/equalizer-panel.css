@@ -4,10 +4,10 @@
 .bands { display: flex; justify-content: space-between; gap: 0.5rem; }
 .bands.disabled { opacity: 0.6; }
 .band { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; flex: 1; }
-.band output { font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.band output { color: var(--color-text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .band label { font-size: 0.85rem; white-space: nowrap; }
 .band input[type='range'] { writing-mode: vertical-lr; direction: rtl; height: 160px; width: 1.5rem; }
-input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
 @media (max-width: 640px) {
   .bands { flex-direction: column; }

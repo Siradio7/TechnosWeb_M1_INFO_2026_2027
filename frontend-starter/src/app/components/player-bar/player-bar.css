@@ -1,7 +1,6 @@
 .player-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
+  /* Collante en bas de la fenêtre mais dans le flux : elle ne masque jamais la fin du contenu, même repliée sur mobile. */
+  position: sticky;
   bottom: 0;
   z-index: 100;
   display: flex;
@@ -9,9 +8,10 @@
   align-items: center;
   gap: 1rem;
   padding: 0.6rem 1rem;
-  background: #111827;
-  color: #f9fafb;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.3);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-top: 1px solid var(--color-border);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.5);
 }
 
 .info {
@@ -21,10 +21,10 @@
   flex: 1 1 12rem;
 }
 
-.info small { color: #d1d5db; }
+.info small { color: var(--color-text-muted); }
 .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.status { color: #d1d5db; font-size: 0.85rem; }
-.error { color: #fca5a5; font-size: 0.85rem; }
+.status { color: var(--color-text-muted); font-size: 0.85rem; }
+.error { color: var(--color-error); font-size: 0.85rem; }
 
 .transport, .modes, .position {
   display: flex;
@@ -34,21 +34,23 @@
 
 .position { flex: 2 1 16rem; font-variant-numeric: tabular-nums; }
 .position input { flex: 1; }
+.position, .volume { color: var(--color-text-muted); }
 
 button {
-  background: #1f2937;
-  color: #f9fafb;
-  border: 1px solid #6b7280;
-  border-radius: 6px;
-  padding: 0.35rem 0.6rem;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  min-height: 36px;
+  padding: 0 0.75rem;
   cursor: pointer;
 }
 
-button:hover:not(:disabled) { background: #374151; }
+button:hover:not(:disabled) { background: var(--color-border); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-button[aria-pressed='true'] { background: #2563eb; border-color: #93c5fd; }
+button[aria-pressed='true'] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
 button:focus-visible, input:focus-visible {
-  outline: 3px solid #fbbf24;
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -62,16 +64,16 @@ button:focus-visible, input:focus-visible {
   .modes { flex-wrap: wrap; }
 }
 
-.shortcuts { position: relative; font-size: 0.8rem; color: #e5e7eb; }
+.shortcuts { position: relative; font-size: 0.8rem; color: var(--color-text-muted); }
 .shortcuts summary { cursor: pointer; padding: 0.2rem 0.4rem; border-radius: 4px; }
-.shortcuts summary:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+.shortcuts summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .shortcuts ul {
   position: absolute; bottom: 100%; right: 0; margin: 0 0 0.4rem; padding: 0.5rem 0.75rem;
-  list-style: none; background: #111827; color: #f9fafb; border: 1px solid #4b5563;
+  list-style: none; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border);
   border-radius: 6px; white-space: nowrap; z-index: 10;
 }
 .shortcuts li { margin: 0.15rem 0; }
 .shortcuts kbd {
   display: inline-block; min-width: 1.2em; padding: 0 0.3em; text-align: center;
-  border: 1px solid #6b7280; border-radius: 3px; background: #1f2937; color: #f9fafb; font-family: inherit;
+  border: 1px solid var(--color-border); border-radius: 3px; background: var(--color-surface-2); color: var(--color-text); font-family: inherit;
 }

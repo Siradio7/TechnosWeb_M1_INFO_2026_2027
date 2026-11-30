@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { computed, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { AppComponent } from './app';
 import { AuthService } from '../../shared/services/auth.service';
@@ -9,6 +9,7 @@ import { User } from '../../shared/models/user.model';
 import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcuts.service';
 import { MediaSessionService } from '../../shared/services/media-session.service';
 import { EffectsRackService } from '../../shared/audio/effects-rack.service';
+import { APP_NAME } from '../../shared/app-config';
 
 describe('AppComponent (F2)', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -118,10 +119,10 @@ describe('AppComponent (F2)', () => {
     expect(togglePlay).toHaveBeenCalledTimes(1);
     expect(e.defaultPrevented).toBe(true);
   });
-  it("affiche le lien « Effets » vers /effects uniquement si connecté", async () => {
+  it("affiche le lien « Studio » vers /effects uniquement si connecté", async () => {
     const link = () =>
       Array.from(fixture.nativeElement.querySelectorAll('nav a') as NodeListOf<HTMLAnchorElement>).find(
-        (a) => a.textContent!.trim() === 'Effets',
+        (a) => a.textContent!.trim() === 'Studio',
       );
     await render();
     expect(link()).toBeUndefined();
@@ -145,5 +146,226 @@ describe('AppComponent (F2)', () => {
     });
     TestBed.createComponent(AppComponent);
     expect(rack).toHaveBeenCalledTimes(1);
+  });
+});
+
+@Component({ template: '<p class="dummy">page</p>' })
+class DummyPageComponent {}
+
+describe('AppComponent — coque UI1 (routeur réel)', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let router: Router;
+  let token: ReturnType<typeof signal<string | null>>;
+  let currentUser: ReturnType<typeof signal<User | null>>;
+  let auth: Record<string, unknown> & { logout: ReturnType<typeof vi.fn> };
+  let player: Record<string, unknown> & { reset: ReturnType<typeof vi.fn> };
+  const calls: string[] = [];
+
+  const render = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const el = () => fixture.nativeElement as HTMLElement;
+  const sidebar = () => el().querySelector('nav.sidebar') as HTMLElement | null;
+  const sideLink = (text: string) =>
+    Array.from(sidebar()!.querySelectorAll('a')).find((a) => a.textContent!.includes(text)) as HTMLAnchorElement | undefined;
+  const go = async (url: string) => {
+    await router.navigateByUrl(url);
+    await render();
+  };
+
+  beforeEach(() => {
+    calls.length = 0;
+    token = signal<string | null>(null);
+    currentUser = signal<User | null>(null);
+    auth = {
+      token,
+      currentUser,
+      isLoggedIn: computed(() => !!token()),
+      logout: vi.fn(() => {
+        calls.push('auth.logout');
+        token.set(null);
+        currentUser.set(null);
+      }),
+    };
+    player = {
+      currentTrack: signal(null),
+      isPlaying: signal(false),
+      loading: signal(false),
+      error: signal(null),
+      currentTime: signal(0),
+      duration: signal(0),
+      shuffle: signal(false),
+      repeat: signal('off'),
+      hasNext: signal(false),
+      hasPrevious: signal(false),
+      reset: vi.fn(() => calls.push('player.reset')),
+    };
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideRouter([
+          { path: 'tracks', component: DummyPageComponent },
+          { path: 'effects', component: DummyPageComponent },
+          { path: 'profile', component: DummyPageComponent },
+          { path: 'login', component: DummyPageComponent },
+          { path: 'register', component: DummyPageComponent },
+        ]),
+        { provide: AuthService, useValue: auth },
+        { provide: PlayerService, useValue: player },
+      ],
+    });
+    router = TestBed.inject(Router);
+    fixture = TestBed.createComponent(AppComponent);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  describe('connecté', () => {
+    beforeEach(async () => {
+      token.set('jwt');
+      currentUser.set({ id: 'u1', name: 'Alice Martin', email: 'a@x.fr', createdAt: '2026-01-01' });
+      await render();
+    });
+
+    it('affiche un nav latéral avec un aria-label', () => {
+      expect(sidebar()).not.toBeNull();
+      expect(sidebar()!.getAttribute('aria-label')?.trim()).toBeTruthy();
+    });
+
+    it('affiche le logo : icône wave + APP_NAME', () => {
+      const logo = sidebar()!.querySelector('.logo') as HTMLElement;
+      expect(logo).not.toBeNull();
+      expect(logo.textContent!.trim()).toBe(APP_NAME);
+      const svg = logo.querySelector('app-icon svg') as SVGSVGElement;
+      expect(svg).not.toBeNull();
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('contient les liens Bibliothèque, Studio, Profil avec les bons href', () => {
+      expect(sideLink('Bibliothèque')?.getAttribute('href')).toBe('/tracks');
+      expect(sideLink('Studio')?.getAttribute('href')).toBe('/effects');
+      expect(sideLink('Profil')?.getAttribute('href')).toBe('/profile');
+    });
+
+    it('les icônes des liens sont décoratives (aria-hidden) et le nom accessible vient du texte', () => {
+      for (const t of ['Bibliothèque', 'Studio', 'Profil']) {
+        const svg = sideLink(t)!.querySelector('svg')!;
+        expect(svg.getAttribute('aria-hidden'), t).toBe('true');
+      }
+      const btn = el().querySelector('.btn-logout') as HTMLButtonElement;
+      expect(btn.textContent!.trim()).toBe('Déconnexion');
+      expect(btn.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it("affiche le nom de l'utilisateur dans le lien Profil", () => {
+      expect(sideLink('Profil')!.textContent).toContain('Alice Martin');
+    });
+
+    it('met aria-current="page" et la classe active uniquement sur le lien de la route courante', async () => {
+      const cases: [string, string][] = [
+        ['/tracks', 'Bibliothèque'],
+        ['/effects', 'Studio'],
+        ['/profile', 'Profil'],
+      ];
+      for (const [url, label] of cases) {
+        await go(url);
+        for (const other of ['Bibliothèque', 'Studio', 'Profil']) {
+          const a = sideLink(other)!;
+          if (other === label) {
+            expect(a.getAttribute('aria-current'), `${url} → ${other}`).toBe('page');
+            expect(a.classList.contains('active'), `${url} → ${other}`).toBe(true);
+          } else {
+            expect(a.hasAttribute('aria-current'), `${url} → ${other}`).toBe(false);
+            expect(a.classList.contains('active'), `${url} → ${other}`).toBe(false);
+          }
+        }
+      }
+    });
+
+    it('rend le contenu routé dans un <main>', async () => {
+      await go('/tracks');
+      const main = el().querySelector('main');
+      expect(main).not.toBeNull();
+      expect(main!.querySelector('.dummy')).not.toBeNull();
+      expect(sidebar()!.contains(main)).toBe(false);
+    });
+
+    it('affiche <app-player-bar> hors du nav', () => {
+      const bar = el().querySelector('app-player-bar');
+      expect(bar).not.toBeNull();
+      expect(sidebar()!.contains(bar)).toBe(false);
+    });
+
+    it("n'affiche pas l'en-tête public", () => {
+      expect(el().querySelector('.public-header')).toBeNull();
+      expect(Array.from(el().querySelectorAll('a')).some((a) => a.textContent!.trim() === 'Connexion')).toBe(false);
+    });
+
+    it('Déconnexion : player.reset() → auth.logout() → navigation vers /login', async () => {
+      const nav = vi.spyOn(router, 'navigateByUrl').mockImplementation((u) => {
+        calls.push(`navigate:${String(u)}`);
+        return Promise.resolve(true);
+      });
+      (el().querySelector('.btn-logout') as HTMLButtonElement).click();
+      expect(calls).toEqual(['player.reset', 'auth.logout', 'navigate:/login']);
+      expect(nav).toHaveBeenCalledTimes(1);
+      nav.mockRestore();
+    });
+
+    it('après Déconnexion, la coque bascule vers l\'en-tête public sur /login', async () => {
+      await go('/tracks');
+      (el().querySelector('.btn-logout') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      await render();
+      expect(router.url).toBe('/login');
+      expect(sidebar()).toBeNull();
+      expect(el().querySelector('app-player-bar')).toBeNull();
+      expect(el().querySelector('.public-header')).not.toBeNull();
+    });
+  });
+
+  describe('non connecté', () => {
+    beforeEach(async () => {
+      await render();
+    });
+
+    it("n'affiche ni nav latéral ni barre de lecture", () => {
+      expect(sidebar()).toBeNull();
+      expect(el().querySelector('app-player-bar')).toBeNull();
+      expect(el().querySelector('.btn-logout')).toBeNull();
+    });
+
+    it('affiche un en-tête avec le logo (APP_NAME) et les liens Connexion / Créer un compte', () => {
+      const header = el().querySelector('header') as HTMLElement;
+      expect(header).not.toBeNull();
+      const logo = header.querySelector('.logo') as HTMLElement;
+      expect(logo.textContent!.trim()).toBe(APP_NAME);
+      expect(logo.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+      const links = Array.from(header.querySelectorAll('nav a')) as HTMLAnchorElement[];
+      const byText = (t: string) => links.find((a) => a.textContent!.trim() === t);
+      expect(byText('Connexion')?.getAttribute('href')).toBe('/login');
+      expect(byText('Créer un compte')?.getAttribute('href')).toBe('/register');
+      expect(header.querySelector('nav')!.getAttribute('aria-label')?.trim()).toBeTruthy();
+    });
+
+    it('le lien actif de l\'en-tête porte aria-current="page"', async () => {
+      await go('/register');
+      const links = Array.from(el().querySelectorAll('header nav a')) as HTMLAnchorElement[];
+      const reg = links.find((a) => a.textContent!.trim() === 'Créer un compte')!;
+      const login = links.find((a) => a.textContent!.trim() === 'Connexion')!;
+      expect(reg.getAttribute('aria-current')).toBe('page');
+      expect(login.hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('rend le contenu routé dans un <main>', async () => {
+      await go('/login');
+      expect(el().querySelector('main .dummy')).not.toBeNull();
+    });
   });
 });

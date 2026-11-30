@@ -1,26 +1,54 @@
-<header>
-  <div>
-    <b>Guitar Practice Cloud</b>
-    <small>Le cloud qui manque à votre ampli</small>
-  </div>
-  <nav aria-label="Navigation principale">
-    @if (auth.isLoggedIn()) {
-      <a routerLink="/tracks">Backing tracks</a>
-      <a routerLink="/effects">Effets</a>
-      <a routerLink="/profile">Profil @if (auth.currentUser(); as user) { ({{ user.name }}) }</a>
-      <button type="button" class="btn-logout" (click)="logout()">Déconnexion</button>
-    } @else {
-      <a routerLink="/login">Connexion</a>
-      <a routerLink="/register">Créer un compte</a>
-    }
-  </nav>
-</header>
-
-<main>
-  <router-outlet />
-</main>
-
 @if (auth.isLoggedIn()) {
+  <div class="shell">
+    <nav class="sidebar" aria-label="Navigation principale">
+      <a class="logo" routerLink="/tracks">
+        <app-icon name="wave" [size]="26" />
+        <span>{{ appName }}</span>
+      </a>
+      <ul class="links">
+        <li>
+          <a routerLink="/tracks" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <app-icon name="library" />Bibliothèque
+          </a>
+        </li>
+        <li>
+          <a routerLink="/effects" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <app-icon name="studio" />Studio
+          </a>
+        </li>
+        <li>
+          <a routerLink="/profile" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <app-icon name="user" />
+            <span class="profile-text">
+              Profil
+              @if (auth.currentUser(); as user) {
+                <small>{{ user.name }}</small>
+              }
+            </span>
+          </a>
+        </li>
+      </ul>
+      <button type="button" class="btn-ghost btn-logout" (click)="logout()">
+        <app-icon name="logout" />Déconnexion
+      </button>
+    </nav>
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
   <app-player-bar />
+} @else {
+  <header class="public-header">
+    <a class="logo" routerLink="/login">
+      <app-icon name="wave" [size]="26" />
+      <span>{{ appName }}</span>
+    </a>
+    <nav aria-label="Navigation principale">
+      <a routerLink="/login" routerLinkActive="active" ariaCurrentWhenActive="page">Connexion</a>
+      <a routerLink="/register" routerLinkActive="active" ariaCurrentWhenActive="page">Créer un compte</a>
+    </nav>
+  </header>
+  <main class="public-content">
+    <router-outlet />
+  </main>
 }
-

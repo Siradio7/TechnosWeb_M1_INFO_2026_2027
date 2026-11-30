@@ -115,6 +115,32 @@ Une fonctionnalité n'est validée que si les tests passent, si `npm run build` 
 - Un **suppresseur de voix** (karaoké) : `ChannelSplitter`, puis inversion de phase L−R, puis `ChannelMerger`, avec un filtre pour garder les basses.
 - *Tests :* l'algorithme de quantification du bitcrusher (fonction pure, extraite du processeur), et le câblage du karaoké.
 
+### Refonte de l'interface (« studio sombre »), avant la suite de la phase 2
+
+Une maquette validée (bibliothèque, vue « En cours de lecture » avec un panneau FX, et un Studio avec des pédales à potentiomètres) sert de référence. Le style est sombre : fond #0E1013, surfaces #171A1F/#1F232A, une seule couleur d'accent ambre #F5A524, Space Grotesk pour les titres et Inter pour le texte, des icônes SVG en ligne, des cibles d'au moins 44 px et des contrastes WCAG AA. Le nom de l'application est défini à un seul endroit (`APP_NAME`).
+
+**UI1. Thème sombre, icônes et coque d'application**
+- Des variables CSS pour les couleurs, les espacements, les rayons et la typographie, et un restyle des contrôles natifs (boutons, champs, curseurs, listes, cases). Les notifications Material passent aussi en sombre.
+- Un composant `app-icon`, qui affiche des icônes SVG en ligne à partir d'un nom.
+- Une coque d'application : un menu latéral (Bibliothèque, Studio, Profil), le contenu au centre et la barre de lecture en bas. Les pages de connexion, d'inscription et de profil prennent le nouveau thème.
+- *Tests :* les icônes, la navigation active (`aria-current`) et la coque selon l'état connecté ou non.
+
+**UI2. Bibliothèque**
+- La liste des morceaux en tableau accessible, avec une recherche locale, un bouton « Tout lire » et des actions en icônes.
+- L'import passe dans une fenêtre `<dialog>` native, en gardant la validation et la progression.
+- *Tests :* le filtrage, « Tout lire » qui appelle `playQueue`, l'ouverture et la fermeture de la fenêtre avec le focus, et l'import inchangé.
+
+**UI3. Barre de lecture, vue « En cours de lecture » et panneau FX**
+- Une barre de lecture avec des icônes et un bouton FX qui indique le nombre d'effets actifs.
+- Une vue « En cours de lecture » avec une grande pochette, le visualiseur et les étiquettes des effets actifs.
+- Un panneau FX latéral avec une mini-courbe de l'égaliseur et la chaîne d'effets (activer ou désactiver), qui s'ouvre et se ferme au clavier avec Échap.
+- *Tests :* le compteur d'effets, l'ouverture et la fermeture du panneau, et la navigation vers la vue.
+
+**UI4. Studio**
+- La page Effets devient Studio. On y trouve le parcours du signal, l'égaliseur affiché en courbe (points à déplacer à la souris et au clavier, `role="slider"`) et le pédalier en grille de pédales.
+- Chaque pédale a un voyant, 3 potentiomètres (`app-knob`, réglable par glisser ou au clavier, `role="slider"`) et un interrupteur. Sous la grille, un panneau affiche les réglages détaillés de la pédale sélectionnée.
+- *Tests :* le potentiomètre (valeurs, bornes, clavier, `aria-valuetext`), la courbe (calcul du tracé, clavier) et la sélection d'une pédale.
+
 ### Phase 3 — Données côté serveur
 
 **F12. Presets sauvegardés**

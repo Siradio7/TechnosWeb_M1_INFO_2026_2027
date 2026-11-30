@@ -502,3 +502,18 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Le registre compte 10 effets, avec les presets Lent et Tournis, et une note « Écoutez au casque » s'affiche dans la fiche de l'effet.
 * **Défaut trouvé par le sous-agent de test, puis corrigé :** en mode repli, changer la vitesse faisait sauter la source, car l'angle était recalculé sur tout le temps écoulé. Le nombre de tours est maintenant cumulé à chaque pas, et la rotation se fige pendant que le contexte est suspendu.
 * **Vérifications :** 95 tests ajoutés. Frontend : 721 tests sur 721 réussis, et `ng build` réussit.
+
+## Refonte UI — maquette et UI1 (thème sombre, icônes, coque)
+
+* **Démarche :** l'interface a été passée en revue dans le navigateur. Elle gardait l'identité du TP (vert clair, « Backing tracks »), une page Effets en longue colonne et des contrôles natifs sans style. Une maquette « studio sombre » a ensuite été proposée puis validée : bibliothèque, vue « En cours de lecture » avec panneau FX, et Studio avec pédales à potentiomètres. Le plan découpe la refonte en 4 étapes (UI1 à UI4).
+* **Modifications apportées (UI1) :**
+  - `src/styles.css` : des variables CSS (couleurs, rayons, espacements, polices), `color-scheme: dark` et des variantes de boutons.
+    - Un focus visible ambre partout, `.sr-only` et le respect de `prefers-reduced-motion`.
+    - Des boutons désactivés neutres, pour ne pas les confondre avec un bouton pressé.
+  - `src/index.html` : le titre et les polices Inter et Space Grotesk. `shared/app-config.ts` : `APP_NAME` (nom provisoire « Sillon »).
+  - `shared/components/icon/` : le composant `app-icon`, avec 28 icônes SVG en ligne, masquées des lecteurs d'écran quand elles sont décoratives.
+  - `components/app/` : une nouvelle coque avec un menu latéral (Bibliothèque, Studio, Profil, Déconnexion) et `aria-current` sur le lien actif. Sans connexion, un simple en-tête remplace le menu.
+  - La barre de lecture devient collante (`sticky`) au lieu de fixe : elle ne masque plus le contenu, même repliée sur mobile.
+  - Les CSS de tous les composants existants utilisent les variables du thème.
+* **Défauts trouvés (sous-agent de test et vérification dans le navigateur), puis corrigés :** le message de succès du profil gardait l'ancien vert, avec un contraste de 3,1:1, sous le seuil WCAG AA. La grille de la page des pistes débordait à côté du menu latéral, et les boutons ambre désactivés étaient peu lisibles.
+* **Vérifications :** 55 tests ajoutés. Ils couvrent la coque, les icônes, un garde-fou contre le retour des anciennes couleurs, et le calcul des contrastes WCAG : toutes les paires du thème dépassent 6:1. Frontend : 776 tests sur 776 réussis, et `ng build` réussit. Dans le navigateur, la lecture continue d'une page à l'autre et le visualiseur s'anime.

@@ -9,7 +9,9 @@ export type VisualizerContext = Pick<
 };
 
 /** Couleur principale du thème. */
-const THEME_COLOR = '#276c57';
+const THEME_COLOR = '#F5A524';
+/** Couleur de la ligne de repos (élément éteint). */
+const IDLE_COLOR = '#3A4049';
 
 /** Dessine une barre verticale par valeur (dans [0, 1]). */
 export function drawSpectrum(
@@ -55,7 +57,7 @@ export function drawOscilloscope(
 /** État à l'arrêt : ligne médiane. */
 export function drawIdle(ctx: VisualizerContext, width: number, height: number): void {
   ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = THEME_COLOR;
+  ctx.strokeStyle = IDLE_COLOR;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, height / 2);
