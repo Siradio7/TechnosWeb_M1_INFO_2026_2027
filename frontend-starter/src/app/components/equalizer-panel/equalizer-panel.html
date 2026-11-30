@@ -1,0 +1,42 @@
+<section class="eq" aria-labelledby="eq-title">
+  <h2 id="eq-title">Égaliseur 10 bandes</h2>
+
+  <div class="controls">
+    <label class="switch">
+      <input type="checkbox" [checked]="eq.enabled()" (change)="onEnabled($event)" />
+      Activer l'égaliseur
+    </label>
+
+    <label for="eq-preset">Preset</label>
+    <select id="eq-preset" [value]="eq.preset()" (change)="onPreset($event)">
+      @if (eq.preset() === 'custom') {
+        <option value="custom" disabled selected>Personnalisé</option>
+      }
+      @for (p of presets; track p.name) {
+        <option [value]="p.name" [selected]="eq.preset() === p.name">{{ p.label }}</option>
+      }
+    </select>
+
+    <button type="button" (click)="eq.reset()">Réinitialiser</button>
+  </div>
+
+  <div class="bands" [class.disabled]="!eq.enabled()">
+    @for (band of bands; track band.frequency; let i = $index) {
+      <div class="band">
+        <output [for]="'eq-band-' + i" aria-live="off">{{ formatDb(eq.gains()[i]) }}</output>
+        <input
+          type="range"
+          [id]="'eq-band-' + i"
+          [min]="min"
+          [max]="max"
+          step="0.5"
+          [value]="eq.gains()[i]"
+          aria-orientation="vertical"
+          [attr.aria-valuetext]="formatDb(eq.gains()[i])"
+          (input)="onGain(i, $event)"
+        />
+        <label [for]="'eq-band-' + i">{{ bandLabel(band.label) }}</label>
+      </div>
+    }
+  </div>
+</section>

@@ -6,6 +6,7 @@
   <nav aria-label="Navigation principale">
     @if (auth.isLoggedIn()) {
       <a routerLink="/tracks">Backing tracks</a>
+      <a routerLink="/effects">Effets</a>
       <a routerLink="/profile">Profil @if (auth.currentUser(); as user) { ({{ user.name }}) }</a>
       <button type="button" class="btn-logout" (click)="logout()">Déconnexion</button>
     } @else {

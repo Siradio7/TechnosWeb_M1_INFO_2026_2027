@@ -28,6 +28,10 @@ export class AudioEngineService implements OnDestroy {
   /** Volume maître dans [0, 1]. */
   readonly volume = this._volume.asReadonly();
 
+  private readonly _generation = signal(0);
+  /** Incrémenté à chaque création d'un AudioContext : permet de réagir à un nouveau contexte même si `state` ne change pas. */
+  readonly generation = this._generation.asReadonly();
+
   private readonly _effects = signal<readonly AudioEffect[]>([]);
   /** Chaîne d'effets courante, dans l'ordre du signal. */
   readonly effects = this._effects.asReadonly();
@@ -103,6 +107,7 @@ export class AudioEngineService implements OnDestroy {
       this._masterGain = masterGain;
       this._analyser = analyser;
       this.wire([], this._effects());
+      this._generation.update((g) => g + 1);
       console.debug('[AudioEngine] contexte créé');
     } catch (error) {
       this.ctx = null;

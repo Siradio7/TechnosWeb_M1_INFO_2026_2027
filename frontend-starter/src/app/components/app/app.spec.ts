@@ -117,4 +117,16 @@ describe('AppComponent (F2)', () => {
     expect(togglePlay).toHaveBeenCalledTimes(1);
     expect(e.defaultPrevented).toBe(true);
   });
+  it("affiche le lien « Effets » vers /effects uniquement si connecté", async () => {
+    const link = () =>
+      Array.from(fixture.nativeElement.querySelectorAll('nav a') as NodeListOf<HTMLAnchorElement>).find(
+        (a) => a.textContent!.trim() === 'Effets',
+      );
+    await render();
+    expect(link()).toBeUndefined();
+    token.set('jwt');
+    await render();
+    expect(link()).toBeDefined();
+    expect(link()!.getAttribute('href')).toBe('/effects');
+  });
 });

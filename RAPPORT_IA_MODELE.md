@@ -405,3 +405,18 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - `components/app/app.ts` instancie les deux services, et la barre de lecture affiche une aide « Raccourcis ».
 * **Défauts trouvés par le sous-agent de test, puis corrigés :** la touche Espace lançait la lecture au lieu d'ouvrir l'aide (`<summary>`) ou d'activer un élément `role="button"`.
 * **Vérifications :** 68 tests ajoutés. Frontend : 227 tests sur 227 réussis, et `ng build` réussit.
+
+## F4 — Égaliseur 10 bandes
+
+* **Objectif :** premier effet audio réel, un égaliseur graphique construit avec des `BiquadFilterNode`.
+* **Modifications apportées :**
+  - `shared/audio/effects/equalizer-bands.ts` : les 10 bandes (31 Hz en `lowshelf`, de 62 Hz à 8 kHz en `peaking` avec Q = 1,41, 16 kHz en `highshelf`), les 5 presets (Plat, Basses +, Voix, Rock, Électro) et `clampDb()` qui borne les valeurs à ±12 dB.
+  - `shared/audio/effects/equalizer.effect.ts` : `EqualizerEffect`, qui chaîne input → 10 filtres → output, avec un mode désactivé (bypass) qui conserve les réglages, et `dispose()`.
+  - `shared/audio/equalizer.service.ts` : les réglages sous forme de signals, sauvegardés et validés dans `localStorage`. Le service branche l'égaliseur sur le moteur à chaque nouveau contexte audio, ce que F6 remplacera par le pédalier.
+  - `shared/audio/audio-engine.service.ts` : nouveau signal `generation`, incrémenté à chaque création d'un `AudioContext`.
+  - `components/equalizer-panel/` : 10 curseurs verticaux accessibles (label, `aria-valuetext`, `aria-orientation`), le choix du preset, la réinitialisation et l'activation.
+  - `components/effects-page/` et la route `/effects`, protégée par `authGuard`, avec son lien « Effets » dans la navigation.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Un preset sauvegardé portant le nom d'une propriété héritée d'`Object` (par exemple `toString`) était accepté. La vérification utilise maintenant `Object.hasOwn`.
+  - Un redémarrage du moteur pendant sa fermeture laissait le nouveau contexte sans égaliseur, car l'état restait `running`. Le signal `generation` corrige ce cas.
+* **Vérifications :** 62 tests ajoutés. Frontend : 289 tests sur 289 réussis, et `ng build` réussit.
