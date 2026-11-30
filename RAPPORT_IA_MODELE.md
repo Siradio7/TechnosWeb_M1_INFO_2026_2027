@@ -487,3 +487,18 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - `effect-registry.ts` : 8 effets au total, avec 2 presets par effet de modulation.
 * **Limite de la Web Audio API, signalée par le sous-agent de test puis prise en compte :** un `DelayNode` placé dans un cycle ne descend pas sous un bloc de rendu (128 échantillons, ≈ 2,9 ms). La plage de retard du flanger passe donc à 3–12 ms, et la profondeur effective est calculée pour que le retard instantané reste au-dessus de cette limite, qui dépend de la fréquence d'échantillonnage.
 * **Vérifications :** 85 tests ajoutés, dont la topologie réelle (LFO branché sur le bon paramètre, boucles qui contiennent un `DelayNode`) et les combinaisons extrêmes de réglages. Frontend : 636 tests sur 636 réussis, et `ng build` réussit.
+
+## F9 — Spatialisation : balance et son « 8D »
+
+* **Objectif :** placer le son dans l'espace, avec une balance stéréo et une source qui tourne autour de l'auditeur grâce au rendu binaural HRTF.
+* **Modifications apportées :**
+  - `shared/audio/effects/balance.effect.ts` : un `StereoPannerNode` (pan de −1 à 1).
+  - `shared/audio/effects/orbit.effect.ts` : effet « Son 8D ».
+    - Un `PannerNode` en `HRTF`, avec distanceModel `inverse` et refDistance égale au rayon, pour un volume constant sur le cercle.
+    - Un LFO sinus (profondeur = rayon) pilote `positionX`, et un LFO cosinus (profondeur = −rayon) pilote `positionZ`. La source part de devant l'auditeur et tourne vers la droite.
+    - Solution de repli pour les anciens Safari, sans `positionX` : un minuteur de 50 ms appelle `setPosition()`.
+  - `shared/audio/effects/orbit.ts` : `orbitPosition()`, la fonction pure de référence pour la position sur le cercle.
+  - `lfo.ts` : forme `cosine`, obtenue avec `createPeriodicWave`. La fausse Web Audio API gagne `createPeriodicWave`/`setPeriodicWave` et les propriétés de distance du panner.
+  - Le registre compte 10 effets, avec les presets Lent et Tournis, et une note « Écoutez au casque » s'affiche dans la fiche de l'effet.
+* **Défaut trouvé par le sous-agent de test, puis corrigé :** en mode repli, changer la vitesse faisait sauter la source, car l'angle était recalculé sur tout le temps écoulé. Le nombre de tours est maintenant cumulé à chaque pas, et la rotation se fige pendant que le contexte est suspendu.
+* **Vérifications :** 95 tests ajoutés. Frontend : 721 tests sur 721 réussis, et `ng build` réussit.

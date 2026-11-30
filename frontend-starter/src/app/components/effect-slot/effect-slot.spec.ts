@@ -218,4 +218,51 @@ describe('EffectSlotComponent', () => {
       expect(presetSelect()).toBeNull();
     });
   });
+
+  describe('note casque (son 8D)', () => {
+    const NOTE = "Écoutez au casque pour profiter de l'effet 8D.";
+    const ORBIT: RackSlot = { uid: 'o', kind: 'orbit', enabled: true, mix: 1, params: { rate: 0.1, radius: 2 } };
+
+    it("orbit : la note est affichée une seule fois", async () => {
+      await render(ORBIT);
+      const notes = Array.from(el.querySelectorAll('p')).filter((p) => p.textContent!.trim() === NOTE);
+      expect(notes).toHaveLength(1);
+      expect(el.querySelector('h3')!.textContent).toContain('Son 8D');
+    });
+
+    it.each([
+      'compressor',
+      'delay',
+      'reverb',
+      'chorus',
+      'flanger',
+      'phaser',
+      'tremolo',
+      'distortion',
+      'balance',
+    ] as const)("%s : pas de note casque", async (kind) => {
+      await render({ uid: 'k', kind, enabled: true, mix: 1, params: {} });
+      expect(el.textContent).not.toContain('casque');
+    });
+
+    it('la note disparaît si le slot passe de orbit à balance', async () => {
+      await render(ORBIT);
+      expect(el.textContent).toContain(NOTE);
+      await render({ uid: 'b', kind: 'balance', enabled: true, mix: 1, params: { pan: 0 } });
+      expect(el.textContent).not.toContain(NOTE);
+    });
+
+    it('orbit : presets Lent / Tournis et 2 curseurs + mix', async () => {
+      await render(ORBIT);
+      const sel = el.querySelector('select') as HTMLSelectElement;
+      expect(Array.from(sel.options).map((o) => o.textContent!.trim()).slice(1)).toEqual(['Lent', 'Tournis']);
+      expect(sliders()).toHaveLength(3);
+    });
+
+    it('balance : pas de select de préréglage, 1 curseur + mix', async () => {
+      await render({ uid: 'b', kind: 'balance', enabled: true, mix: 1, params: { pan: 0 } });
+      expect(el.querySelector('select')).toBeNull();
+      expect(sliders()).toHaveLength(2);
+    });
+  });
 });

@@ -1,9 +1,11 @@
+import { BALANCE_DEFAULT_MIX, BALANCE_PARAMS, BalanceEffect } from './balance.effect';
 import { CHORUS_DEFAULT_MIX, CHORUS_PARAMS, ChorusEffect } from './chorus.effect';
 import { COMPRESSOR_DEFAULT_MIX, COMPRESSOR_PARAMS, CompressorEffect } from './compressor.effect';
 import { DELAY_DEFAULT_MIX, DELAY_PARAMS, DelayEffect } from './delay.effect';
 import { DISTORTION_DEFAULT_MIX, DISTORTION_PARAMS, DistortionEffect } from './distortion.effect';
 import { EffectParamDef } from './effect-param';
 import { FLANGER_DEFAULT_MIX, FLANGER_PARAMS, FlangerEffect } from './flanger.effect';
+import { ORBIT_DEFAULT_MIX, ORBIT_PARAMS, OrbitEffect } from './orbit.effect';
 import { PHASER_DEFAULT_MIX, PHASER_PARAMS, PhaserEffect } from './phaser.effect';
 import { REVERB_DEFAULT_MIX, REVERB_PARAMS, ReverbEffect } from './reverb.effect';
 import { RackEffect, RackEffectKind } from './rack-effect';
@@ -98,6 +100,22 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
     paramDefs: DISTORTION_PARAMS,
     defaultMix: DISTORTION_DEFAULT_MIX,
   },
+  balance: {
+    label: 'Balance',
+    create: (ctx) => new BalanceEffect(ctx),
+    paramDefs: BALANCE_PARAMS,
+    defaultMix: BALANCE_DEFAULT_MIX,
+  },
+  orbit: {
+    label: 'Son 8D',
+    create: (ctx) => new OrbitEffect(ctx),
+    paramDefs: ORBIT_PARAMS,
+    defaultMix: ORBIT_DEFAULT_MIX,
+    presets: [
+      { name: 'slow', label: 'Lent', params: { rate: 0.05, radius: 2 } },
+      { name: 'dizzy', label: 'Tournis', params: { rate: 0.5, radius: 1.5 } },
+    ],
+  },
 };
 
 /** Liste ordonnée des types d'effets. */
@@ -110,4 +128,6 @@ export const RACK_EFFECT_KINDS: readonly RackEffectKind[] = [
   'phaser',
   'tremolo',
   'distortion',
+  'balance',
+  'orbit',
 ];

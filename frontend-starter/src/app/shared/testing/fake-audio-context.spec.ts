@@ -16,6 +16,7 @@ import {
   FakeMediaElementAudioSourceNode,
   FakeOscillatorNode,
   FakePannerNode,
+  FakePeriodicWave,
   FakeStereoPannerNode,
   FakeWaveShaperNode,
   installFakeAudioContext,
@@ -154,6 +155,42 @@ describe('FakeAudioContext', () => {
     expect(n.positionX.value).toBe(0);
     n.setPosition(1, -2, 3);
     expect([n.positionX.value, n.positionY.value, n.positionZ.value]).toEqual([1, -2, 3]);
+  });
+
+  it('createPanner() : panningModel, distanceModel, refDistance, rolloffFactor modifiables', () => {
+    const n = ctx.createPanner();
+    expect(n.panningModel).toBe('equalpower');
+    expect(n.distanceModel).toBe('inverse');
+    expect(n.refDistance).toBe(1);
+    expect(n.rolloffFactor).toBe(1);
+    expect([n.positionY.value, n.positionZ.value]).toEqual([0, 0]);
+    n.panningModel = 'HRTF';
+    n.distanceModel = 'linear';
+    n.refDistance = 3;
+    n.rolloffFactor = 0.5;
+    expect([n.panningModel, n.distanceModel, n.refDistance, n.rolloffFactor]).toEqual(['HRTF', 'linear', 3, 0.5]);
+  });
+
+  it('createPeriodicWave() : FakePeriodicWave avec copies Float32Array de real/imag, non enregistrée comme nœud', () => {
+    const real = new Float32Array([0, 1]);
+    const w = ctx.createPeriodicWave(real, [0, 0.5], { disableNormalization: true });
+    expect(w).toBeInstanceOf(FakePeriodicWave);
+    expect(w.real).toBeInstanceOf(Float32Array);
+    expect(w.imag).toBeInstanceOf(Float32Array);
+    expect(Array.from(w.real)).toEqual([0, 1]);
+    expect(Array.from(w.imag)).toEqual([0, 0.5]);
+    expect(w.real).not.toBe(real);
+    expect(ctx.createdNodes).toHaveLength(0);
+    expect(ctx.createPeriodicWave([1], [0]).real).toEqual(new Float32Array([1]));
+  });
+
+  it("setPeriodicWave() : mémorise l'onde et passe le type à 'custom'", () => {
+    const o = ctx.createOscillator();
+    expect(o.periodicWave).toBeNull();
+    const w = ctx.createPeriodicWave([0, 1], [0, 0]);
+    o.setPeriodicWave(w);
+    expect(o.periodicWave).toBe(w);
+    expect(o.type).toBe('custom');
   });
 
   it('createOscillator() : sine 440 Hz, sans entrée', () => {

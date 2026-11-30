@@ -110,6 +110,9 @@ export class FakeStereoPannerNode extends FakeAudioNode {
 
 export class FakePannerNode extends FakeAudioNode {
   panningModel: string = 'equalpower';
+  distanceModel: string = 'inverse';
+  refDistance = 1;
+  rolloffFactor = 1;
   positionX = new FakeAudioParam(0);
   positionY = new FakeAudioParam(0);
   positionZ = new FakeAudioParam(0);
@@ -121,8 +124,23 @@ export class FakePannerNode extends FakeAudioNode {
   }
 }
 
+/** Fausse forme d'onde périodique. */
+export class FakePeriodicWave {
+  constructor(
+    readonly real: Float32Array,
+    readonly imag: Float32Array,
+  ) {}
+}
+
 export class FakeOscillatorNode extends FakeAudioNode {
   type: string = 'sine';
+  periodicWave: FakePeriodicWave | null = null;
+
+  setPeriodicWave(wave: FakePeriodicWave): void {
+    this.periodicWave = wave;
+    this.type = 'custom';
+  }
+
   frequency = new FakeAudioParam(440);
   detune = new FakeAudioParam(0);
   started = false;
@@ -287,6 +305,14 @@ export class FakeAudioContext {
 
   createPanner(): FakePannerNode {
     return this.track(new FakePannerNode(this));
+  }
+
+  createPeriodicWave(
+    real: Float32Array | number[],
+    imag: Float32Array | number[],
+    _constraints?: { disableNormalization?: boolean },
+  ): FakePeriodicWave {
+    return new FakePeriodicWave(Float32Array.from(real), Float32Array.from(imag));
   }
 
   createOscillator(): FakeOscillatorNode {

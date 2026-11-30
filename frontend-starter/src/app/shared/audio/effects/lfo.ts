@@ -6,9 +6,17 @@ export class Lfo {
   private readonly osc: OscillatorNode;
   private readonly gain: GainNode;
 
-  constructor(ctx: BaseAudioContext, rate: number, depth: number, type: OscillatorType = 'sine') {
+  constructor(ctx: BaseAudioContext, rate: number, depth: number, type: OscillatorType | 'cosine' = 'sine') {
     this.osc = ctx.createOscillator();
-    this.osc.type = type;
+    if (type === 'cosine') {
+      // Cosinus : seul le coefficient réel du fondamental est non nul.
+      const wave = ctx.createPeriodicWave(new Float32Array([0, 1]), new Float32Array([0, 0]), {
+        disableNormalization: true,
+      });
+      this.osc.setPeriodicWave(wave);
+    } else {
+      this.osc.type = type;
+    }
     this.osc.frequency.value = rate;
     this.gain = ctx.createGain();
     this.gain.gain.value = depth;

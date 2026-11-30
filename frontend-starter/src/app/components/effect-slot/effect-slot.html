@@ -9,6 +9,10 @@
     </label>
   </header>
 
+  @if (s.kind === 'orbit') {
+    <p class="note">Écoutez au casque pour profiter de l'effet 8D.</p>
+  }
+
   @if (presets().length > 0) {
     <div class="param">
       <label [for]="id + '-preset'">Préréglage</label>

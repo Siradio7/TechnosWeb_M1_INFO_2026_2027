@@ -10,7 +10,9 @@ export type RackEffectKind =
   | 'flanger'
   | 'phaser'
   | 'tremolo'
-  | 'distortion';
+  | 'distortion'
+  | 'balance'
+  | 'orbit';
 
 /** Effet du pédalier : paramètres réglables, mélange dry/wet et bypass. */
 export interface RackEffect extends AudioEffect {
