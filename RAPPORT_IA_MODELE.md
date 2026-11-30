@@ -358,3 +358,19 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
 * **Vérifications :**
   - `fake-audio-context.spec.ts` : 42 tests (valeurs par défaut des nœuds, connexions, automation, analyseur, buffers, scénario source → gain → analyser → destination).
   - Frontend : 52 tests sur 52 réussis. Backend : 7 sur 7 réussis. `ng build` réussit.
+
+## F1 — Moteur audio (`AudioEngineService`)
+
+* **Objectif :** créer le graphe Web Audio sur lequel s'appuieront tout le lecteur et tous les effets.
+* **Modifications apportées :**
+  - `frontend-starter/src/app/shared/audio/effects/effect.ts` : l'interface `AudioEffect` (`id`, `name`, `input`, `output`, `dispose()`) et le type `AudioEffectFactory`, qui fabrique un effet dans un contexte donné.
+  - `frontend-starter/src/app/shared/audio/audio-engine.service.ts` : le graphe deck A/B → gains de deck → `inputBus` → effets → `masterGain` → `AnalyserNode` → `destination`.
+    - L'`AudioContext` n'est créé qu'au premier `ensureStarted()`, à cause de la politique d'autoplay des navigateurs.
+    - Les signals `state`, `volume` et `effects` exposent l'état du moteur. `setEffects()` recâble la chaîne, et `setVolume()` est borné entre 0 et 1.
+  - Les dossiers `audio/` et `testing/` ont été déplacés sous `src/app/shared/`, comme l'exige `AGENTS.md`.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Après `close()`, les effets de l'ancien contexte étaient reliés au nouveau contexte. Un vrai navigateur lève alors `InvalidAccessError`, et le son reste coupé.
+  - Un `close()` qui se chevauche avec un `ensureStarted()` pouvait faire afficher l'état « fermé » alors que le contexte tournait.
+  - `suspend()` après `close()` faisait repasser l'état de « closed » à « idle ».
+  - Deux protections ajoutées en plus : un même effet présent deux fois n'est gardé qu'une fois, et le contexte est refermé si la construction du graphe échoue.
+* **Vérifications :** `audio-engine.service.spec.ts` contient 38 tests. Frontend : 87 tests sur 87 réussis, et `ng build` réussit.

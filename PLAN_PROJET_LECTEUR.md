@@ -24,14 +24,14 @@ Frontend, dans `frontend-starter/src/app/` :
 
 | Élément | Rôle |
 |---|---|
-| `audio/audio-engine.service.ts` | Service unique dans l'application. Il possède l'`AudioContext`, créé à la première action de l'utilisateur, ainsi que les deux decks, le bus d'entrée, la chaîne d'effets, le gain principal et l'`AnalyserNode`. Il expose son état avec des signals. |
-| `audio/effects/effect.ts` | Interface commune à tous les effets : `{ id, name, input, output, params, bypass, dispose() }`, plus une fabrique `create(ctx: BaseAudioContext)` pour pouvoir reconstruire la chaîne dans un `OfflineAudioContext` lors de l'export. |
-| `audio/effects/*.effect.ts` | Un fichier par effet. Chacun est un objet TypeScript pur et ne dépend d'aucun composant. |
-| `player/player.service.ts` | La file d'attente, le morceau en cours, lecture et pause, suivant et précédent, aléatoire, répétition, et le chargement du Blob (avec révocation des `ObjectURL`). |
+| `shared/audio/audio-engine.service.ts` | Service unique dans l'application. Il possède l'`AudioContext`, créé à la première action de l'utilisateur, ainsi que les deux decks, le bus d'entrée, la chaîne d'effets, le gain principal et l'`AnalyserNode`. Il expose son état avec des signals. |
+| `shared/audio/effects/effect.ts` | Interface commune à tous les effets : `{ id, name, input, output, params, bypass, dispose() }`, plus une fabrique `create(ctx: BaseAudioContext)` pour pouvoir reconstruire la chaîne dans un `OfflineAudioContext` lors de l'export. |
+| `shared/audio/effects/*.effect.ts` | Un fichier par effet. Chacun est un objet TypeScript pur et ne dépend d'aucun composant. |
+| `shared/services/player.service.ts` | La file d'attente, le morceau en cours, lecture et pause, suivant et précédent, aléatoire, répétition, et le chargement du Blob (avec révocation des `ObjectURL`). |
 | `components/player-bar/` | La barre de lecture fixe, placée dans `AppComponent` pour que la lecture continue quand on change de page. |
 | `components/effects-rack/` | Le « pédalier » : liste des effets, activation et désactivation, réglages, ordre. |
 | `components/visualizer/` | Les dessins sur `<canvas>` à partir de l'`AnalyserNode`. |
-| `testing/fake-audio-context.ts` | Une fausse version de l'`AudioContext` pour les tests, car jsdom ne fournit pas la Web Audio API. |
+| `shared/testing/fake-audio-context.ts` | Une fausse version de l'`AudioContext` pour les tests, car jsdom ne fournit pas la Web Audio API. |
 
 Backend : de nouveaux modèles `Preset` et `Playlist`, sur le même modèle de propriété que `Track` (`ownerId` et filtre systématique sur `req.auth.sub`).
 
@@ -53,7 +53,7 @@ Une fonctionnalité n'est validée que si les tests passent, si `npm run build` 
 **F0. Nettoyage et outillage de test**
 - Aligner `@angular/animations` sur la version 22, comme le reste d'Angular.
 - Ajouter `.DS_Store` et `backend/data/` au `.gitignore`.
-- Créer `testing/fake-audio-context.ts` : de faux nœuds (`GainNode`, `BiquadFilterNode`, `AnalyserNode`, `DelayNode`, etc.) qui enregistrent les appels à `connect`/`disconnect` et les valeurs de leurs `AudioParam`.
+- Créer `shared/testing/fake-audio-context.ts` : de faux nœuds (`GainNode`, `BiquadFilterNode`, `AnalyserNode`, `DelayNode`, etc.) qui enregistrent les appels à `connect`/`disconnect` et les valeurs de leurs `AudioParam`.
 - *Acceptation :* `npm install`, `ng test` et `ng build` passent, et le faux `AudioContext` est utilisable dans un test.
 
 ### Phase 1 — Le socle du lecteur
