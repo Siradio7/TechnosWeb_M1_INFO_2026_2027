@@ -1,79 +1,88 @@
 .player-bar {
-  /* Collante en bas de la fenêtre mais dans le flux : elle ne masque jamais la fin du contenu, même repliée sur mobile. */
+  /* Collante en bas de la fenêtre mais dans le flux : elle ne masque jamais la fin du contenu. */
   position: sticky;
   bottom: 0;
   z-index: 100;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  padding: 0.6rem 1rem;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
   color: var(--color-text);
   border-top: 1px solid var(--color-border);
-  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.5);
 }
 
-.info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1 1 12rem;
+.info { flex: 1 1 220px; display: flex; align-items: center; gap: var(--space-3); min-width: 0; flex-wrap: wrap; }
+.thumb {
+  flex: none; width: 52px; height: 52px; display: grid; place-items: center;
+  background: var(--color-surface-2); border-radius: var(--radius-sm); color: var(--color-accent);
 }
-
-.info small { color: var(--color-text-muted); }
-.title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { display: flex; flex-direction: column; min-width: 0; flex: 1; color: var(--color-text); text-decoration: none; border-radius: var(--radius-sm); min-height: 44px; justify-content: center; }
+.meta:hover .title { text-decoration: underline; }
+.title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-muted); font-size: 0.85rem; }
 .status { color: var(--color-text-muted); font-size: 0.85rem; }
 .error { color: var(--color-error); font-size: 0.85rem; }
 
-.transport, .modes, .position {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.position { flex: 2 1 16rem; font-variant-numeric: tabular-nums; }
+.center { flex: 2 1 360px; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; }
+.transport { display: flex; align-items: center; gap: var(--space-2); }
+.position { display: flex; align-items: center; gap: var(--space-2); width: 100%; color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
 .position input { flex: 1; }
-.position, .volume { color: var(--color-text-muted); }
 
-button {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  min-height: 36px;
-  padding: 0 0.75rem;
-  cursor: pointer;
+.right { flex: 1 1 220px; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
+.volume { display: flex; align-items: center; gap: var(--space-1); }
+.volume input { width: 6rem; }
+
+input[type='range'] { accent-color: var(--color-accent); min-height: 44px; }
+
+.icon-btn {
+  width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
+  background: transparent; color: var(--color-text-muted); border: none; border-radius: var(--radius-pill); cursor: pointer;
 }
+.icon-btn:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-2); }
+.icon-btn.on { color: var(--color-accent); }
+.icon-btn.play { background: var(--color-text); color: var(--color-bg); }
+.icon-btn.play:hover { background: var(--color-text); color: var(--color-bg); opacity: 0.9; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
 
-button:hover:not(:disabled) { background: var(--color-border); }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
-button[aria-pressed='true'] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
-button:focus-visible, input:focus-visible {
+.fx-btn {
+  min-height: 44px; padding: 0 var(--space-4); display: inline-flex; align-items: center; gap: var(--space-2);
+  background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill); font-weight: 700; cursor: pointer;
+}
+.fx-btn.active { border-color: var(--color-accent); }
+.fx-btn .count {
+  min-width: 1.4em; padding: 0 0.35em; border-radius: var(--radius-pill); text-align: center;
+  background: var(--color-bg); color: var(--color-text-muted); font-size: 0.8rem;
+}
+.fx-btn.active .count { background: var(--color-accent); color: var(--color-on-accent); }
+.fx-btn:hover { background: var(--color-border); }
+
+button:focus-visible, input:focus-visible, .meta:focus-visible, .shortcuts summary:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
-.volume { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
-.volume input { width: 6rem; }
-
-@media (max-width: 640px) {
-  .player-bar { flex-wrap: wrap; gap: 0.5rem; }
-  .info { flex-basis: 100%; }
-  .position { flex-basis: 100%; order: 3; }
-  .modes { flex-wrap: wrap; }
-}
-
 .shortcuts { position: relative; font-size: 0.8rem; color: var(--color-text-muted); }
-.shortcuts summary { cursor: pointer; padding: 0.2rem 0.4rem; border-radius: 4px; }
-.shortcuts summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.shortcuts summary {
+  cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-1);
+  min-height: 44px; padding: 0 var(--space-2); border-radius: var(--radius-sm); list-style: none;
+}
+.shortcuts summary::-webkit-details-marker { display: none; }
+.shortcuts summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.shortcuts summary:hover { color: var(--color-text); }
 .shortcuts ul {
   position: absolute; bottom: 100%; right: 0; margin: 0 0 0.4rem; padding: 0.5rem 0.75rem;
-  list-style: none; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border);
-  border-radius: 6px; white-space: nowrap; z-index: 10;
+  list-style: none; background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm); white-space: nowrap; z-index: 10;
 }
 .shortcuts li { margin: 0.15rem 0; }
 .shortcuts kbd {
   display: inline-block; min-width: 1.2em; padding: 0 0.3em; text-align: center;
-  border: 1px solid var(--color-border); border-radius: 3px; background: var(--color-surface-2); color: var(--color-text); font-family: inherit;
+  border: 1px solid var(--color-border); border-radius: 3px; background: var(--color-surface); color: var(--color-text); font-family: inherit;
+}
+
+@media (max-width: 640px) {
+  .right { justify-content: flex-start; }
 }

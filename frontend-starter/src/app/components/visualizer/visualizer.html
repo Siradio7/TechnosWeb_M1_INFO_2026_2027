@@ -8,7 +8,7 @@
       Oscilloscope
     </button>
   </div>
-  <canvas #canvas role="img" [attr.aria-label]="canvasLabel()"></canvas>
+  <canvas #canvas [style.height.px]="height()" role="img" [attr.aria-label]="canvasLabel()"></canvas>
   <div class="level">
     <label for="visualizer-meter">Niveau</label>
     <meter id="visualizer-meter" min="0" max="1" [value]="meter()" [attr.aria-valuetext]="dbLabel()"></meter>

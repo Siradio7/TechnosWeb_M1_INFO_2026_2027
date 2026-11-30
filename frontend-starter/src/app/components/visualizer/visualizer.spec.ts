@@ -154,6 +154,14 @@ describe('VisualizerComponent', () => {
       expect(dbText()).toBe('−∞ dB');
     });
 
+    it('input height : 160 px par défaut, appliqué à la hauteur du canevas', () => {
+      expect(fixture.componentInstance.height()).toBe(160);
+      expect(canvas().style.height).toBe('160px');
+      fixture.componentRef.setInput('height', 220);
+      render();
+      expect(canvas().style.height).toBe('220px');
+    });
+
     it('dessine la ligne médiane au repos', () => {
       const { width, height } = canvas();
       expect(ctx2d!.clearRect).toHaveBeenCalled();

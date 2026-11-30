@@ -1,0 +1,41 @@
+:host { display: block; }
+.now-playing { display: flex; flex-direction: column; gap: var(--space-5); }
+.collapse { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; gap: var(--space-2); }
+.hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-5); }
+.art {
+  flex: none; width: 240px; height: 240px; display: grid; place-items: center;
+  background: var(--color-surface-2); border-radius: var(--radius-lg); color: var(--color-accent);
+}
+.meta { flex: 1 1 280px; min-width: 0; }
+h1 { font-family: var(--font-display); font-size: 56px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.file { color: var(--color-text-muted); margin: 0 0 var(--space-3); }
+.tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.tags li {
+  padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill);
+  border: 1px solid var(--color-accent); color: var(--color-accent); font-size: 0.85rem;
+}
+.queue { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.queue button {
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: var(--space-3); text-align: left;
+  padding: 0 var(--space-3); background: transparent; color: var(--color-text); border: none; border-radius: var(--radius-sm); cursor: pointer; font: inherit;
+}
+.queue button:hover { background: var(--color-surface-2); }
+.queue li.current button { background: var(--color-surface-2); color: var(--color-accent); font-weight: 700; }
+.num { width: 2ch; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.qtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { color: var(--color-text-muted); }
+a { color: var(--color-accent); display: inline-flex; align-items: center; min-height: 44px; }
+button:focus-visible, a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (max-width: 640px) { h1 { font-size: 36px; } .art { width: 160px; height: 160px; } }
+
+/* Choix du visuel : MilkDrop ou classique. */
+.visuals { display: flex; flex-direction: column; gap: var(--space-3); }
+.visuals-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.visuals-head h2 { margin: 0; }
+.visual-modes { display: flex; gap: var(--space-1); padding: var(--space-1); background: var(--color-bg); border-radius: var(--radius-pill); }
+.visual-modes button {
+  min-height: 36px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-text-muted); font-weight: 600;
+}
+.visual-modes button:hover { background: var(--color-surface-2); color: var(--color-text); }
+.visual-modes button[aria-pressed='true'] { background: var(--color-surface-2); color: var(--color-text); }

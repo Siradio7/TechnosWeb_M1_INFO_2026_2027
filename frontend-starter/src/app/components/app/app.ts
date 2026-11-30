@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../shared/services/auth.service';
 import { PlayerService } from '../../shared/services/player.service';
@@ -6,6 +6,8 @@ import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcu
 import { MediaSessionService } from '../../shared/services/media-session.service';
 import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { PlayerBarComponent } from '../player-bar/player-bar';
+import { FxPanelComponent } from '../fx-panel/fx-panel';
+import { FxPanelService } from '../../shared/services/fx-panel.service';
 import { IconComponent } from '../../shared/components/icon/icon';
 import { APP_NAME } from '../../shared/app-config';
 
@@ -15,7 +17,7 @@ import { APP_NAME } from '../../shared/app-config';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PlayerBarComponent, IconComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, PlayerBarComponent, FxPanelComponent, IconComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -23,6 +25,8 @@ export class AppComponent {
   /** Nom de l'application affiché dans le menu. */
   readonly appName = APP_NAME;
   readonly auth = inject(AuthService);
+  /** État d'ouverture du panneau d'effets. */
+  readonly fxPanel = inject(FxPanelService);
   private readonly router = inject(Router);
   private readonly player = inject(PlayerService);
   private readonly shortcuts = inject(KeyboardShortcutsService);
@@ -30,9 +34,34 @@ export class AppComponent {
   /** Injecté au démarrage pour appliquer l'égaliseur et le pédalier persistés sans ouvrir la page Effets. */
   private readonly effectsRack = inject(EffectsRackService);
 
+  /** Vrai sous 1100 px : le panneau d'effets devient une surcouche qui rend le reste de la page inerte. */
+  readonly narrow = signal(false);
+
+  constructor() {
+    const query = typeof matchMedia === 'function' ? matchMedia('(max-width: 1100px)') : null;
+    if (query) {
+      this.narrow.set(query.matches);
+      const onChange = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
+      query.addEventListener?.('change', onChange);
+      inject(DestroyRef).onDestroy(() => query.removeEventListener?.('change', onChange));
+    }
+    // Sans piste, la barre (et son bouton FX) disparaît : le panneau qu'elle contrôle se ferme aussi.
+    effect(() => {
+      if (!this.player.currentTrack() && this.fxPanel.open()) {
+        this.fxPanel.close();
+      }
+    });
+  }
+
+  /** Surcouche ouverte sur écran étroit : menu et contenu deviennent inertes (pas de focus caché derrière). */
+  overlayOpen(): boolean {
+    return this.fxPanel.open() && this.narrow();
+  }
+
   /** Déconnecte l'utilisateur, nettoie l'état local et redirige vers /login. */
   logout(): void {
     console.debug('[AppComponent] Déconnexion effectuée');
+    this.fxPanel.close();
     this.player.reset();
     this.auth.logout();
     void this.router.navigateByUrl('/login');

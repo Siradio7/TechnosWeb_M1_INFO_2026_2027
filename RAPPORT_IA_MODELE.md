@@ -532,3 +532,41 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Pendant une recherche, les numéros de ligne suivaient la liste filtrée au lieu de la bibliothèque.
   - Le focus était perdu après « Effacer la recherche ».
 * **Vérifications :** 38 tests ajoutés. Frontend : 814 tests sur 814 réussis, et `ng build` réussit. Dans le navigateur, la fenêtre d'import s'ouvre, se ferme avec Échap et rend le focus.
+
+## Refonte UI — UI3 (barre de lecture, panneau FX, vue « En cours de lecture »)
+
+* **Modifications apportées :**
+  - `components/player-bar/` : 3 zones avec des icônes `app-icon`.
+    - Le titre est un lien vers `/now-playing`, et la répétition a un aria-label en français selon le mode.
+    - Un bouton FX (`aria-expanded`, `aria-controls`) compte les effets actifs, et un bouton coupe ou rétablit le son en mémorisant le volume.
+  - `shared/services/fx-panel.service.ts` et `components/fx-panel/` : un panneau d'effets avec une mini-courbe d'égalisation (`eqCurvePath`), la chaîne d'effets activable, et Échap qui ferme le panneau en rendant le focus au bouton FX.
+  - `components/app/` : le panneau devient une 3e colonne. Sous 1100 px, c'est une surcouche placée sous la barre de lecture, avec un fond assombri, et le reste de la page devient inerte (`inert`).
+  - `components/now-playing-page/` (route `/now-playing`) : grande vignette, effets actifs, visualiseur en grand et file d'attente cliquable.
+* **Défauts trouvés (sous-agent de test et vérification dans le navigateur), puis corrigés :**
+  - Le panneau restait ouvert après la déconnexion et reprenait le focus à la connexion suivante.
+  - La surcouche cachait le bouton FX, et on pouvait encore tabuler vers les éléments masqués derrière.
+  - Le panneau restait ouvert quand la barre disparaissait.
+  - Le vu-mètre gardait le vert natif, et l'accord « 0 actifs » était faux.
+* **Vérifications :** 64 tests ajoutés. Vérifié dans le navigateur : ouverture et fermeture du panneau au clavier, surcouche sur écran étroit, et vue « En cours de lecture ».
+
+## Visuels MilkDrop (WebGL2)
+
+* **Objectif :** ajouter, à la demande, des visuels psychédéliques dans l'esprit du plugin MilkDrop de Winamp : l'image précédente est réinjectée, déformée et colorée au rythme de la musique. Tout est fait en WebGL2 natif, sans bibliothèque (pas de butterchurn), avec des presets originaux.
+* **Modifications apportées :**
+  - `shared/audio/milkdrop/audio-features.ts` : `computeBands()` calcule les énergies des basses, des médiums et des aigus à partir de l'`AnalyserNode`, et `smoothBands()` les lisse.
+  - `beat-detector.ts` : détection des temps forts (énergie supérieure à 1,35 × la moyenne glissante), avec une période réfractaire.
+  - `milkdrop-preset.ts` et `presets.ts` : 6 presets originaux (Nébuleuse, Tunnel ambré, Kaléidoscope, Marée, Spirale, Aurore), leurs bornes, `clampPreset()` et `lerpPreset()` pour les transitions de 2 s.
+  - `milkdrop-shaders.ts` et `milkdrop-renderer.ts` : un rendu en 3 passes avec deux framebuffers alternés.
+    - Passe 1, déformation : zoom poussé par les basses, rotation, ondulation, kaléidoscope, décroissance et rotation de teinte en YIQ.
+    - Passe 2 : la forme d'onde, en ligne, en cercle ou en spirale.
+    - Passe 3, composition : vignette et flash de battement.
+  - `components/milkdrop/` : le composant, avec une boucle `requestAnimationFrame` active seulement pendant la lecture, le changement automatique de preset, le sélecteur de preset, le plein écran (Fullscreen API) et un message de repli sans WebGL2.
+  - La vue « En cours de lecture » propose MilkDrop (par défaut) ou le visualiseur classique, et le choix est mémorisé.
+* **Sécurité (photosensibilité, WCAG 2.3.1) :** jamais plus de 3 flashs par seconde (période réfractaire de 350 ms) et une intensité plafonnée. Avec `prefers-reduced-motion`, il n'y a aucun flash, les vitesses sont divisées par 4 et le preset ne change pas sur les temps forts.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - La perte du contexte WebGL n'était pas gérée : l'image restait noire. Le composant appelle maintenant `preventDefault`, puis recrée le renderer quand le contexte est restauré.
+  - Le temps passé en pause comptait pour le changement automatique de preset.
+  - La chrominance pouvait s'emballer d'image en image avec des réglages extrêmes. Le facteur chroma × decay est maintenant borné à 1.
+  - Les shaders et programmes n'étaient pas libérés quand la compilation échouait.
+  - La détection du plein écran était incomplète.
+* **Vérifications :** 158 tests ajoutés, dont un faux contexte WebGL2 (`shared/testing/fake-webgl2.ts`) et un test qui simule des basses à 10 Hz pour vérifier qu'il y a au plus 3 flashs par seconde. Frontend : 1022 tests sur 1022 réussis, et `ng build` réussit. Vérifié dans le navigateur : les shaders compilent, les 6 presets s'affichent, et la console ne montre aucune erreur.

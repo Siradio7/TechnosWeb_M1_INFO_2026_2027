@@ -1,8 +1,11 @@
 @if (player.currentTrack(); as track) {
   <section class="player-bar" aria-label="Lecteur audio">
     <div class="info">
-      <small>En écoute</small>
-      <b class="title">{{ track.title }}</b>
+      <div class="thumb" aria-hidden="true"><app-icon name="wave" [size]="24" /></div>
+      <a class="meta" routerLink="/now-playing" [attr.aria-label]="'Afficher la lecture en cours : ' + track.title">
+        <b class="title">{{ track.title }}</b>
+        <span class="file">{{ track.originalName }}</span>
+      </a>
       @if (player.loading()) {
         <span class="status" role="status">Chargement…</span>
       }
@@ -11,51 +14,87 @@
       }
     </div>
 
-    <div class="transport">
-      <button type="button" (click)="player.previous()" aria-label="Piste précédente">⏮</button>
+    <div class="center">
+      <div class="transport modes">
+        <button
+          type="button"
+          class="icon-btn"
+          [class.on]="player.shuffle()"
+          (click)="player.toggleShuffle()"
+          [attr.aria-pressed]="player.shuffle()"
+          aria-label="Aléatoire">
+          <app-icon name="shuffle" />
+        </button>
+        <button type="button" class="icon-btn" (click)="player.previous()" aria-label="Piste précédente">
+          <app-icon name="previous" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn play"
+          (click)="player.togglePlay()"
+          [attr.aria-label]="player.isPlaying() ? 'Pause' : 'Lecture'">
+          <app-icon [name]="player.isPlaying() ? 'pause' : 'play'" />
+        </button>
+        <button type="button" class="icon-btn" (click)="player.next()" [disabled]="!player.hasNext()" aria-label="Piste suivante">
+          <app-icon name="next" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          [class.on]="player.repeat() !== 'off'"
+          (click)="player.cycleRepeat()"
+          [attr.aria-pressed]="player.repeat() !== 'off'"
+          [attr.aria-label]="repeatLabel()">
+          <app-icon [name]="player.repeat() === 'one' ? 'repeat-one' : 'repeat'" />
+        </button>
+      </div>
+
+      <div class="position">
+        <span aria-hidden="true">{{ formatTime(player.currentTime()) }}</span>
+        <input
+          type="range"
+          min="0"
+          [max]="player.duration()"
+          step="0.1"
+          [value]="player.currentTime()"
+          (change)="onSeek($event)"
+          aria-label="Position de lecture"
+          [attr.aria-valuetext]="formatTime(player.currentTime()) + ' sur ' + formatTime(player.duration())" />
+        <span aria-hidden="true">{{ formatTime(player.duration()) }}</span>
+      </div>
+    </div>
+
+    <div class="right">
       <button
         type="button"
-        class="play"
-        (click)="player.togglePlay()"
-        [attr.aria-label]="player.isPlaying() ? 'Pause' : 'Lecture'">
-        {{ player.isPlaying() ? '⏸' : '▶' }}
+        id="fx-toggle"
+        class="fx-btn"
+        [class.active]="activeFxCount() > 0"
+        (click)="fxPanel.toggle()"
+        [attr.aria-expanded]="fxPanel.open()"
+        aria-controls="fx-panel"
+        [attr.aria-label]="'Effets (' + activeFxCount() + (activeFxCount() > 1 ? ' actifs)' : ' actif)')">
+        FX <span class="count">{{ activeFxCount() }}</span>
       </button>
-      <button type="button" (click)="player.next()" [disabled]="!player.hasNext()" aria-label="Piste suivante">⏭</button>
-    </div>
-
-    <div class="position">
-      <span aria-hidden="true">{{ formatTime(player.currentTime()) }}</span>
-      <input
-        type="range"
-        min="0"
-        [max]="player.duration()"
-        step="0.1"
-        [value]="player.currentTime()"
-        (change)="onSeek($event)"
-        aria-label="Position de lecture"
-        [attr.aria-valuetext]="formatTime(player.currentTime()) + ' sur ' + formatTime(player.duration())" />
-      <span aria-hidden="true">{{ formatTime(player.duration()) }}</span>
-    </div>
-
-    <div class="modes">
-      <button type="button" (click)="player.toggleShuffle()" [attr.aria-pressed]="player.shuffle()">
-        Aléatoire : {{ player.shuffle() ? 'on' : 'off' }}
-      </button>
-      <button type="button" (click)="player.cycleRepeat()" [attr.aria-pressed]="player.repeat() !== 'off'">
-        {{ repeatLabel() }}
-      </button>
-      <label class="volume">
-        <span>Volume</span>
+      <div class="volume">
+        <button
+          type="button"
+          class="icon-btn"
+          (click)="toggleMute()"
+          [attr.aria-label]="engine.volume() === 0 ? 'Rétablir le son' : 'Couper le son'">
+          <app-icon [name]="engine.volume() === 0 ? 'volume-mute' : 'volume'" />
+        </button>
         <input
           type="range"
           min="0"
           max="1"
           step="0.01"
+          aria-label="Volume"
           [value]="engine.volume()"
           (input)="onVolume($event)" />
-      </label>
+      </div>
       <details class="shortcuts">
-        <summary>Raccourcis</summary>
+        <summary><app-icon name="keyboard" /><span>Raccourcis</span></summary>
         <ul>
           <li><kbd>Espace</kbd> lecture/pause</li>
           <li><kbd>←</kbd> <kbd>→</kbd> ±5 s</li>

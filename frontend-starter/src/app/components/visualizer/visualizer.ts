@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -37,6 +38,9 @@ export class VisualizerComponent implements AfterViewInit {
   private readonly engine = inject(AudioEngineService);
   private readonly player = inject(PlayerService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Hauteur CSS du canevas en pixels (160 par défaut). */
+  readonly height = input(160);
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 

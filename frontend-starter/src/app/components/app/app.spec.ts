@@ -10,6 +10,7 @@ import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcu
 import { MediaSessionService } from '../../shared/services/media-session.service';
 import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { APP_NAME } from '../../shared/app-config';
+import { FxPanelService } from '../../shared/services/fx-panel.service';
 
 describe('AppComponent (F2)', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -367,5 +368,169 @@ describe('AppComponent — coque UI1 (routeur réel)', () => {
       await go('/login');
       expect(el().querySelector('main .dummy')).not.toBeNull();
     });
+  });
+});
+
+describe('AppComponent — panneau FX (UI3)', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let router: Router;
+  let panel: FxPanelService;
+  let token: ReturnType<typeof signal<string | null>>;
+  let auth: Record<string, unknown> & { logout: ReturnType<typeof vi.fn> };
+  let player: Record<string, unknown> & { reset: ReturnType<typeof vi.fn> };
+
+  const render = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const el = () => fixture.nativeElement as HTMLElement;
+  const aside = () => el().querySelector('aside#fx-panel') as HTMLElement | null;
+  const fxToggle = () => el().querySelector('#fx-toggle') as HTMLButtonElement;
+
+  beforeEach(async () => {
+    token = signal<string | null>('jwt');
+    auth = {
+      token,
+      currentUser: signal<User | null>(null),
+      isLoggedIn: computed(() => !!token()),
+      logout: vi.fn(() => token.set(null)),
+    };
+    player = {
+      currentTrack: signal({ id: 'a', title: 'Blues en La', originalName: 'a.mp3', mimeType: 'audio/mpeg', size: 1, createdAt: '' }),
+      isPlaying: signal(false),
+      loading: signal(false),
+      error: signal(null),
+      currentTime: signal(0),
+      duration: signal(0),
+      shuffle: signal(false),
+      repeat: signal('off'),
+      hasNext: signal(false),
+      hasPrevious: signal(false),
+      reset: vi.fn(),
+    };
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideRouter([
+          { path: 'tracks', component: DummyPageComponent },
+          { path: 'effects', component: DummyPageComponent },
+          { path: 'now-playing', component: DummyPageComponent },
+          { path: 'login', component: DummyPageComponent },
+        ]),
+        { provide: AuthService, useValue: auth },
+        { provide: PlayerService, useValue: player },
+      ],
+    });
+    router = TestBed.inject(Router);
+    panel = TestBed.inject(FxPanelService);
+    fixture = TestBed.createComponent(AppComponent);
+    await router.navigateByUrl('/tracks');
+    await render();
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  it('panneau absent quand le service est fermé, présent quand il est ouvert', async () => {
+    expect(panel.open()).toBe(false);
+    expect(el().querySelector('app-fx-panel')).toBeNull();
+    panel.openPanel();
+    await render();
+    expect(aside()).not.toBeNull();
+    expect(el().querySelector('nav.sidebar')!.contains(aside())).toBe(false);
+    expect(el().querySelector('main')!.contains(aside())).toBe(false);
+    panel.close();
+    await render();
+    expect(aside()).toBeNull();
+  });
+
+  it('pas de panneau hors connexion même si le service est ouvert', async () => {
+    panel.openPanel();
+    token.set(null);
+    await render();
+    expect(aside()).toBeNull();
+  });
+
+  it('bouton FX : ouvre, aria-expanded="true", focus sur le titre ; re-clic ferme', async () => {
+    expect(fxToggle().getAttribute('aria-expanded')).toBe('false');
+    fxToggle().click();
+    await render();
+    expect(aside()).not.toBeNull();
+    expect(fxToggle().getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(aside()!.querySelector('h2'));
+    fxToggle().click();
+    await render();
+    expect(aside()).toBeNull();
+    expect(fxToggle().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('Échap dans le panneau : ferme, retire le panneau et rend le focus à #fx-toggle', async () => {
+    fxToggle().click();
+    await render();
+    const h2 = aside()!.querySelector('h2') as HTMLElement;
+    h2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await render();
+    expect(panel.open()).toBe(false);
+    expect(aside()).toBeNull();
+    expect(fxToggle().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(fxToggle());
+  });
+
+  it('bouton Fermer : ferme et rend le focus à #fx-toggle', async () => {
+    fxToggle().click();
+    await render();
+    (aside()!.querySelector('button[aria-label="Fermer le panneau d\'effets"]') as HTMLButtonElement).click();
+    await render();
+    expect(aside()).toBeNull();
+    expect(document.activeElement).toBe(fxToggle());
+  });
+
+  it('Échap dans un dialog ouvert ailleurs ne ferme pas le panneau', async () => {
+    panel.openPanel();
+    await render();
+    const dialog = document.createElement('dialog');
+    const input = document.createElement('input');
+    dialog.appendChild(input);
+    el().querySelector('main')!.appendChild(dialog);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await render();
+    expect(panel.open()).toBe(true);
+    expect(aside()).not.toBeNull();
+    dialog.remove();
+  });
+
+  it('« Ouvrir le Studio » ferme le panneau et navigue vers /effects', async () => {
+    panel.openPanel();
+    await render();
+    const a = Array.from(aside()!.querySelectorAll('a')).find((x) => x.textContent!.includes('Ouvrir le Studio'))!;
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    await render();
+    expect(router.url).toBe('/effects');
+    expect(aside()).toBeNull();
+  });
+
+  it('le titre de la barre mène à /now-playing', async () => {
+    const a = el().querySelector('app-player-bar a[href="/now-playing"]') as HTMLAnchorElement;
+    expect(a).not.toBeNull();
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    await render();
+    expect(router.url).toBe('/now-playing');
+  });
+
+  it('la déconnexion ferme le panneau (pas de réouverture à la connexion suivante)', async () => {
+    panel.openPanel();
+    await render();
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    (el().querySelector('.btn-logout') as HTMLButtonElement).click();
+    await render();
+    expect(aside()).toBeNull();
+    token.set('jwt2');
+    await render();
+    expect(panel.open()).toBe(false);
+    expect(aside()).toBeNull();
   });
 });

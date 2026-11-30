@@ -1,0 +1,47 @@
+<section class="milkdrop" #container>
+  @if (supported()) {
+    <div class="stage">
+      <canvas #canvas role="img" [style.height.px]="isFullscreen() ? null : height()" [attr.aria-label]="canvasLabel()"></canvas>
+      <p class="toast" aria-live="polite">
+        @if (toast(); as name) {
+          <span class="toast-text">{{ name }}</span>
+        }
+      </p>
+    </div>
+  } @else {
+    <p class="unsupported" role="status">
+      Votre navigateur ne prend pas en charge WebGL2 : visualisation indisponible.
+    </p>
+  }
+
+  @if (supported()) {
+    <div class="controls">
+      <button type="button" class="icon-btn" aria-label="Preset précédent" (click)="previous()">
+        <app-icon name="previous" />
+      </button>
+      <label class="field">
+        <span>Preset</span>
+        <select [value]="presetIndex()" (change)="onSelect($event)">
+          @for (p of presets; track p.name; let i = $index) {
+            <option [value]="i" [selected]="i === presetIndex()">{{ p.label }}</option>
+          }
+        </select>
+      </label>
+      <button type="button" class="icon-btn" aria-label="Preset suivant" (click)="next()">
+        <app-icon name="next" />
+      </button>
+      <label class="check">
+        <input type="checkbox" [checked]="autoCycle()" (change)="onAutoCycle($event)" />
+        <span>Changement automatique</span>
+      </label>
+      @if (fullscreenAvailable) {
+        <button type="button" class="text-btn" [attr.aria-pressed]="isFullscreen()" (click)="toggleFullscreen()">
+          Plein écran
+        </button>
+      }
+    </div>
+    @if (reducedMotion()) {
+      <p class="note">Animation atténuée (réduction des animations activée)</p>
+    }
+  }
+</section>

@@ -1,0 +1,53 @@
+<aside id="fx-panel" class="fx-panel" aria-labelledby="fx-panel-title" (keydown.escape)="onEscape()">
+  <header class="head">
+    <h2 id="fx-panel-title" #heading tabindex="-1">Effets</h2>
+    <a class="studio-link" routerLink="/effects" (click)="fxPanel.close()">Ouvrir le Studio</a>
+    <button type="button" class="icon-btn" (click)="onEscape()" aria-label="Fermer le panneau d'effets">
+      <app-icon name="close" />
+    </button>
+  </header>
+
+  <section class="card" aria-labelledby="fx-eq-title">
+    <div class="card-head">
+      <h3 id="fx-eq-title">Égaliseur</h3>
+      <span class="preset">{{ presetLabel() }}</span>
+    </div>
+    <svg
+      class="curve"
+      [attr.viewBox]="'0 0 ' + curveW + ' ' + curveH"
+      preserveAspectRatio="none"
+      role="img"
+      [attr.aria-label]="'Courbe de l\'égaliseur : ' + presetLabel()">
+      <line x1="0" [attr.y1]="curveH / 2" [attr.x2]="curveW" [attr.y2]="curveH / 2" class="mid" />
+      <path [attr.d]="curve()" class="line" [class.off]="!equalizer.enabled()" />
+    </svg>
+    <label class="check">
+      <input type="checkbox" [checked]="equalizer.enabled()" (change)="onEqToggle($event)" />
+      Activer l'égaliseur
+    </label>
+  </section>
+
+  <section class="chain" aria-labelledby="fx-chain-title">
+    <h3 id="fx-chain-title" class="section-label">Chaîne · {{ rows().length }} / {{ maxSlots }}</h3>
+    @if (rows().length === 0) {
+      <p class="empty">Aucun effet.</p>
+    } @else {
+      <ol>
+        @for (row of rows(); track row.uid) {
+          <li>
+            <span class="led" [class.on]="row.enabled" aria-hidden="true"></span>
+            <span class="name">
+              <b>{{ row.name }}</b>
+              <small>{{ row.summary }}</small>
+            </span>
+            <label class="check">
+              <input type="checkbox" [checked]="row.enabled" (change)="onSlotToggle(row.uid, $event)" [attr.aria-label]="'Activer ' + row.name" />
+              Actif
+            </label>
+          </li>
+        }
+      </ol>
+    }
+    <a class="add-link" routerLink="/effects" (click)="fxPanel.close()">+ Ajouter un effet</a>
+  </section>
+</aside>

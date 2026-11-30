@@ -1,0 +1,54 @@
+<div class="now-playing">
+  <button type="button" class="btn-ghost collapse" (click)="collapse()">
+    <app-icon name="chevron-down" />Réduire
+  </button>
+
+  @if (player.currentTrack(); as track) {
+    <div class="hero">
+      <div class="art" aria-hidden="true"><app-icon name="wave" [size]="96" /></div>
+      <div class="meta">
+        <h1>{{ track.title }}</h1>
+        <p class="file">{{ track.originalName }} · {{ format(track) }}</p>
+        @if (fxTags().length > 0) {
+          <ul class="tags" aria-label="Effets actifs">
+            @for (tag of fxTags(); track $index) {
+              <li>{{ tag }}</li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+
+    <section class="visuals" aria-labelledby="visuals-title">
+      <div class="visuals-head">
+        <h2 id="visuals-title" class="section-label">Visuels</h2>
+        <div class="visual-modes" role="group" aria-label="Type de visuel">
+          <button type="button" [attr.aria-pressed]="visualMode() === 'milkdrop'" (click)="setVisualMode('milkdrop')">MilkDrop</button>
+          <button type="button" [attr.aria-pressed]="visualMode() === 'classic'" (click)="setVisualMode('classic')">Classique</button>
+        </div>
+      </div>
+      @if (visualMode() === 'milkdrop') {
+        <app-milkdrop [height]="360" />
+      } @else {
+        <app-visualizer [height]="220" />
+      }
+    </section>
+
+    <section aria-labelledby="queue-title">
+      <h2 id="queue-title" class="section-label">File d'attente</h2>
+      <ol class="queue">
+        @for (t of player.queue(); track t.id; let i = $index) {
+          <li [attr.aria-current]="i === player.currentIndex() ? 'true' : null" [class.current]="i === player.currentIndex()">
+            <button type="button" (click)="player.playTrack(t)" [attr.aria-label]="'Lire ' + t.title">
+              <span class="num" aria-hidden="true">{{ i + 1 }}</span>
+              <span class="qtitle">{{ t.title }}</span>
+            </button>
+          </li>
+        }
+      </ol>
+    </section>
+  } @else {
+    <p class="empty">Rien en cours de lecture.</p>
+    <a routerLink="/tracks">Aller à la bibliothèque</a>
+  }
+</div>
