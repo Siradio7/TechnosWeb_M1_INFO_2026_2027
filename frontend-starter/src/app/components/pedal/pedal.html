@@ -33,6 +33,12 @@
       />
     }
   </div>
+  @if (s.kind === 'karaoke') {
+    <p class="note">Retire ce qui est au centre du mixage stéréo (souvent la voix). Sur un morceau mono, seules les basses restent.</p>
+  }
+  @if (s.kind === 'bitcrusher' && bitcrusherUnavailable()) {
+    <p class="note">Traitement indisponible dans ce navigateur : le son passe sans effet.</p>
+  }
   <button
     type="button"
     class="toggle"

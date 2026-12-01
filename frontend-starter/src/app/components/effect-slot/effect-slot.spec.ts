@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { EffectSlotComponent, EffectParamChange } from './effect-slot';
 import { RackSlot } from '../../shared/audio/effects/rack-slot';
+import { bitcrusherUnavailable } from '../../shared/audio/effects/worklet-loader';
 
 const SLOT: RackSlot = {
   uid: 'u1',
@@ -264,6 +265,63 @@ describe('EffectSlotComponent', () => {
       await render({ uid: 'b', kind: 'balance', enabled: true, mix: 1, params: { pan: 0 } });
       expect(el.querySelector('select')).toBeNull();
       expect(sliders()).toHaveLength(2);
+    });
+  });
+  describe('F11 — notes karaoké et bitcrusher indisponible', () => {
+    const KARAOKE_NOTE = 'Retire ce qui est au centre du mixage stéréo (souvent la voix). Sur un morceau mono, seules les basses restent.';
+    const UNAVAILABLE = 'Traitement indisponible dans ce navigateur : le son passe sans effet.';
+    const BITCRUSHER: RackSlot = { uid: 'bc', kind: 'bitcrusher', enabled: true, mix: 1, params: { bits: 8, downsample: 4 } };
+    const KARAOKE: RackSlot = { uid: 'ka', kind: 'karaoke', enabled: true, mix: 1, params: {} };
+    const count = (text: string) => el.textContent!.split(text).length - 1;
+
+    beforeEach(() => bitcrusherUnavailable.set(false));
+    afterEach(() => bitcrusherUnavailable.set(false));
+
+    it('karaoké : note affichée une seule fois', async () => {
+      await render(KARAOKE);
+      expect(count(KARAOKE_NOTE)).toBe(1);
+      expect(el.textContent).not.toContain(UNAVAILABLE);
+    });
+
+    it('bitcrusher disponible : pas de note', async () => {
+      await render(BITCRUSHER);
+      expect(el.textContent).not.toContain(UNAVAILABLE);
+      expect(el.textContent).not.toContain(KARAOKE_NOTE);
+    });
+
+    it('bitcrusher indisponible : note affichée, et elle apparaît dès que le signal change', async () => {
+      await render(BITCRUSHER);
+      bitcrusherUnavailable.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(count(UNAVAILABLE)).toBe(1);
+    });
+
+    it.each(['compressor', 'distortion', 'karaoke', 'orbit'] as const)(
+      '%s : jamais la note « Traitement indisponible », même si le signal est vrai',
+      async (kind) => {
+        bitcrusherUnavailable.set(true);
+        await render({ uid: 'k', kind, enabled: true, mix: 1, params: {} });
+        expect(el.textContent).not.toContain(UNAVAILABLE);
+      },
+    );
+
+    it.each(['compressor', 'bitcrusher', 'orbit'] as const)('%s : pas de note karaoké', async (kind) => {
+      await render({ uid: 'k', kind, enabled: true, mix: 1, params: {} });
+      expect(el.textContent).not.toContain(KARAOKE_NOTE);
+    });
+
+    it('bitcrusher : presets et 2 curseurs + mix ; karaoké : presets et 3 curseurs + mix', async () => {
+      await render(BITCRUSHER);
+      let sel = el.querySelector('select') as HTMLSelectElement;
+      expect(Array.from(sel.options).map((o) => o.textContent!.trim()).slice(1)).toEqual(['Console 8 bits', 'Lo-fi léger', 'Radio cassée']);
+      expect(sliders()).toHaveLength(3);
+      expect(el.textContent).toContain('8 bits');
+      expect(el.textContent).toContain('×4');
+      await render(KARAOKE);
+      sel = el.querySelector('select') as HTMLSelectElement;
+      expect(Array.from(sel.options).map((o) => o.textContent!.trim()).slice(1)).toEqual(['Voix retirée', 'Doux']);
+      expect(sliders()).toHaveLength(4);
     });
   });
 });

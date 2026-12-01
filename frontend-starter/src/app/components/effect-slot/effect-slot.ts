@@ -2,6 +2,7 @@ import { formatParam } from '../../shared/audio/effects/format-param';
 import { Component, computed, input, output } from '@angular/core';
 import { EffectParamDef } from '../../shared/audio/effects/effect-param';
 import { EFFECT_REGISTRY } from '../../shared/audio/effects/effect-registry';
+import { bitcrusherUnavailable } from '../../shared/audio/effects/worklet-loader';
 import { RackSlot } from '../../shared/audio/effects/rack-slot';
 
 /** Changement d'un paramètre d'effet. */
@@ -29,6 +30,8 @@ export class EffectSlotComponent {
   readonly moveDown = output<void>();
   readonly presetChange = output<string>();
 
+  /** Vrai si le module du bitcrusher n'a pas pu être chargé. */
+  protected readonly bitcrusherUnavailable = bitcrusherUnavailable.asReadonly();
   /** Nom affiché de l'effet. */
   readonly label = computed(() => EFFECT_REGISTRY[this.slot().kind].label);
   /** Définitions des paramètres de l'effet. */

@@ -10,17 +10,21 @@ import { PhaserEffect } from './phaser.effect';
 import { TremoloEffect } from './tremolo.effect';
 import { BalanceEffect } from './balance.effect';
 import { OrbitEffect } from './orbit.effect';
+import { BitcrusherEffect } from './bitcrusher.effect';
+import { KaraokeEffect } from './karaoke.effect';
 import { FakeAudioContext } from '../../testing/fake-audio-context';
 
 describe('EFFECT_REGISTRY', () => {
   it('une entrée par kind, dans RACK_EFFECT_KINDS', () => {
     expect(Object.keys(EFFECT_REGISTRY).sort()).toEqual([
       'balance',
+      'bitcrusher',
       'chorus',
       'compressor',
       'delay',
       'distortion',
       'flanger',
+      'karaoke',
       'orbit',
       'phaser',
       'reverb',
@@ -35,10 +39,12 @@ describe('EFFECT_REGISTRY', () => {
       'phaser',
       'tremolo',
       'distortion',
+      'bitcrusher',
       'balance',
       'orbit',
+      'karaoke',
     ]);
-    expect(new Set(RACK_EFFECT_KINDS).size).toBe(10);
+    expect(new Set(RACK_EFFECT_KINDS).size).toBe(12);
   });
 
   it.each([
@@ -52,6 +58,8 @@ describe('EFFECT_REGISTRY', () => {
     ['distortion', DistortionEffect],
     ['balance', BalanceEffect],
     ['orbit', OrbitEffect],
+    ['bitcrusher', BitcrusherEffect],
+    ['karaoke', KaraokeEffect],
   ] as const)('%s : create renvoie le bon type, cohérent avec paramDefs/defaultMix/label', (kind, cls) => {
     const entry = EFFECT_REGISTRY[kind];
     const ctx = new FakeAudioContext();
@@ -168,8 +176,10 @@ describe('EFFECT_REGISTRY.primaryParams (UI4)', () => {
       phaser: ['rate', 'depth', 'feedback'],
       tremolo: ['rate', 'depth'],
       distortion: ['drive', 'tone', 'level'],
+      bitcrusher: ['bits', 'downsample'],
       balance: ['pan'],
       orbit: ['rate', 'radius'],
+      karaoke: ['strength', 'bassCutoff', 'bassLevel'],
     });
   });
 });

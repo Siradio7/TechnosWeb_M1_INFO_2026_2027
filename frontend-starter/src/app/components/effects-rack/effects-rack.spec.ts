@@ -53,7 +53,7 @@ describe('EffectsRackComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('select des 10 effets avec label associé', () => {
+  it('select des 12 effets avec label associé', () => {
     const opts = Array.from(select().options).map((o) => [o.value, o.textContent!.trim()]);
     expect(opts).toEqual([
       ['compressor', 'Compresseur'],
@@ -64,8 +64,10 @@ describe('EffectsRackComponent', () => {
       ['phaser', 'Phaser'],
       ['tremolo', 'Trémolo'],
       ['distortion', 'Distorsion'],
+      ['bitcrusher', 'Bitcrusher'],
       ['balance', 'Balance'],
       ['orbit', 'Son 8D'],
+      ['karaoke', 'Karaoké'],
     ]);
     expect(el.querySelector(`label[for="${select().id}"]`)).not.toBeNull();
   });

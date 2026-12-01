@@ -134,8 +134,8 @@ describe('EffectsPageComponent', () => {
       lofi.click();
       fixture.detectChanges();
       await fixture.whenStable();
-      expect(TestBed.inject(EffectsRackService).slots()).toHaveLength(2);
-      expect(el.querySelector('.step.accent')!.textContent!.trim()).toBe('2 pédales');
+      expect(TestBed.inject(EffectsRackService).slots()).toHaveLength(3);
+      expect(el.querySelector('.step.accent')!.textContent!.trim()).toBe('3 pédales');
       vi.unstubAllGlobals();
     });
   });

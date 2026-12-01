@@ -32,3 +32,5 @@
 @media (prefers-reduced-motion: reduce) {
   .pedal { transition: none; }
 }
+
+.note { margin: 0; font-size: 12px; font-style: italic; color: var(--color-text-muted); }

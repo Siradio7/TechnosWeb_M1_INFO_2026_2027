@@ -605,3 +605,24 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - `components/playback-controls/` : la section « Vitesse et ambiances » du Studio (potentiomètre de vitesse, « Conserver la hauteur », retour à ×1, cartes d'ambiance). Une confirmation est demandée avant de remplacer des pédales, et l'application est annoncée avec `aria-live`.
   - Un badge « ×0,85 » dans la barre de lecture (le clic revient à ×1) et une étiquette de vitesse dans la vue « En cours de lecture ».
 * **Vérifications :** 133 tests ajoutés, et les faux `PlayerService` existants complétés. Le sous-agent de test n'a trouvé aucun défaut. Frontend : 1276 tests sur 1276 réussis, et `ng build` réussit. Vérifié dans le navigateur : à ×0,5, la lecture avance de 2 s en 4 s réelles, même après un changement de morceau.
+
+## F11 — Bitcrusher (AudioWorklet) et karaoké
+
+* **Objectif :** un traitement audio échantillon par échantillon avec `AudioWorklet`, et la suppression de la voix centrale.
+* **Modifications apportées :**
+  - `shared/audio/effects/bitcrusher-dsp.ts` : les fonctions pures `quantize` (grille symétrique, avec 0 comme niveau exact) et `crushBlock` (maintien d'échantillon dont l'état se conserve d'un bloc à l'autre).
+    - `buildBitcrusherWorkletSource()` construit le processeur à partir du code source de ces fonctions (`toString()`), sans dupliquer le code ni modifier `angular.json`.
+  - `worklet-loader.ts` : le module est chargé une fois par contexte, depuis une URL Blob révoquée ensuite. Il renvoie `false` sans lever d'erreur s'il est indisponible.
+  - `bitcrusher.effect.ts` : un passage direct tant que le module n'est pas prêt, puis le nœud `AudioWorkletNode` est inséré. Le message « stop » envoyé par `dispose()` permet au navigateur de libérer le processeur.
+  - `karaoke.effect.ts` : séparation des canaux, puis G − D (le side) et réinjection des basses (G+D)/2 par un passe-bas. L'intensité dose entre le morceau d'origine et la version sans voix.
+  - Le registre compte 12 effets, avec des presets. L'ambiance Lo-fi gagne un bitcrusher léger, et des notes ont été ajoutées pour le karaoké et en cas d'indisponibilité.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - La grille de quantification n'avait pas de niveau zéro : le silence devenait un décalage continu, jusqu'à la pleine échelle à 1 bit.
+  - Les processeurs n'étaient jamais libérés, car `process()` renvoyait toujours `true`.
+  - L'indicateur « indisponible » restait vrai pour toujours, ou au contraire ne s'activait pas quand la création du nœud échouait.
+  - À intensité 0, le karaoké ne restituait que les basses.
+  - La note sur les morceaux mono était inexacte.
+* **Vérifications :** 106 tests ajoutés.
+  - Le processeur est évalué avec une fausse classe de base, et il fonctionne aussi à partir du code minifié par esbuild et du vrai bundle de production.
+  - Le rendu du graphe du karaoké est vérifié par un petit évaluateur.
+  - Frontend : 1388 tests sur 1388 réussis, et `ng build` réussit. Dans le navigateur, le module se charge sans avertissement.

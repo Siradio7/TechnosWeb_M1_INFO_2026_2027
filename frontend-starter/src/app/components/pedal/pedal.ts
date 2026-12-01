@@ -3,6 +3,7 @@ import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import { EffectParamDef } from '../../shared/audio/effects/effect-param';
 import { EFFECT_REGISTRY } from '../../shared/audio/effects/effect-registry';
 import { formatParam } from '../../shared/audio/effects/format-param';
+import { bitcrusherUnavailable } from '../../shared/audio/effects/worklet-loader';
 import { RackSlot } from '../../shared/audio/effects/rack-slot';
 import { IconComponent } from '../../shared/components/icon/icon';
 import { KnobComponent } from '../../shared/components/knob/knob';
@@ -42,6 +43,8 @@ export class PedalComponent {
   readonly mixChange = output<number>();
   readonly paramChange = output<EffectParamChange>();
 
+  /** Vrai si le module du bitcrusher n'a pas pu être chargé. */
+  protected readonly bitcrusherUnavailable = bitcrusherUnavailable.asReadonly();
   /** Nom affiché de l'effet. */
   readonly label = computed(() => EFFECT_REGISTRY[this.slot().kind].label);
   /** Identifiant du titre (pour aria-labelledby). */

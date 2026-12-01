@@ -31,6 +31,8 @@ export function formatParam(def: EffectParamDef, value: number): string {
       return v >= 1000 ? `${num(v / 1000, 1)} kHz` : `${num(v, decimalsFor(def.step))} Hz`;
     case 's':
       return v < 1 ? `${num(v * 1000, decimalsFor(def.step * 1000))} ms` : `${num(v, 2)} s`;
+    case '×':
+      return `×${num(v, decimalsFor(def.step))}`;
     case ':1':
       return `${num(v, 1)}:1`;
     case '':

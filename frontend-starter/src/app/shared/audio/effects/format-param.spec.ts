@@ -90,6 +90,34 @@ describe('formatParam', () => {
     });
   });
 
+  describe('F11 : bits et ×', () => {
+    const bits = def({ unit: 'bits', min: 1, max: 16, step: 1, defaultValue: 8 });
+    const times = def({ unit: '×', min: 1, max: 32, step: 1, defaultValue: 4 });
+    it('« 8 bits »', () => {
+      expect(formatParam(bits, 8)).toBe('8 bits');
+      expect(formatParam(bits, 1)).toBe('1 bits');
+      expect(formatParam(bits, 16)).toBe('16 bits');
+      expect(formatParam(bits, NaN)).toBe('8 bits');
+    });
+    it('« ×4 » (sans espace)', () => {
+      expect(formatParam(times, 4)).toBe('×4');
+      expect(formatParam(times, 32)).toBe('×32');
+      expect(formatParam(times, NaN)).toBe('×4');
+      expect(formatParam(def({ unit: '×', min: 1, max: 4, step: 0.5 }), 1.5)).toBe('×1.5');
+    });
+    it('registre : bitcrusher « 8 bits » / « ×4 » par défaut', () => {
+      const [b, d] = EFFECT_REGISTRY.bitcrusher.paramDefs;
+      expect(formatParam(b, b.defaultValue)).toBe('8 bits');
+      expect(formatParam(d, d.defaultValue)).toBe('×4');
+    });
+    it('registre : karaoké « 150 Hz », « 100 % »', () => {
+      const defs = Object.fromEntries(EFFECT_REGISTRY.karaoke.paramDefs.map((x) => [x.key, x]));
+      expect(formatParam(defs['bassCutoff'], 150)).toBe('150 Hz');
+      expect(formatParam(defs['bassLevel'], 1)).toBe('100 %');
+      expect(formatParam(defs['strength'], 0.5)).toBe('50 %');
+    });
+  });
+
   it('autres unités telles quelles', () => {
     expect(formatParam(def({ unit: 'm', min: 0.5, max: 5, step: 0.1 }), 2)).toBe('2.0 m');
   });

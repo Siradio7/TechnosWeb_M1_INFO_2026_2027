@@ -50,6 +50,7 @@ export const AMBIENCE_PRESETS: readonly AmbiencePreset[] = [
     rack: [
       { kind: 'distortion', mix: 0.35, params: { drive: 12, tone: 3500, level: -4 } },
       { kind: 'chorus', mix: 0.4, params: { rate: 0.3, depth: 0.0015, delay: 0.02 } },
+      { kind: 'bitcrusher', mix: 0.5, params: { bits: 10, downsample: 2 } },
     ],
   },
   {

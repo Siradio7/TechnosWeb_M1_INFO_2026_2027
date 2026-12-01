@@ -98,7 +98,7 @@ describe('AmbienceService', () => {
     ambience.apply('lofi');
     TestBed.tick();
     expect(setEffects).toHaveBeenCalledTimes(1);
-    expect(engine.effects().slice(1).map((e) => (e as unknown as { kind: string }).kind)).toEqual(['distortion', 'chorus']);
+    expect(engine.effects().slice(1).map((e) => (e as unknown as { kind: string }).kind)).toEqual(['distortion', 'chorus', 'bitcrusher']);
   });
 
   it('persistance : vitesse, égaliseur et pédalier enregistrés', () => {

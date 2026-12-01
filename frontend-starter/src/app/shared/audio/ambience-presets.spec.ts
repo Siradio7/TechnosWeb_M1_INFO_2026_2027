@@ -79,6 +79,16 @@ describe('AMBIENCE_PRESETS', () => {
     expect(p.preservePitch).toBe(false);
   });
 
+  it('« Lo-fi » (F11) : distorsion, chorus puis bitcrusher 10 bits ×2 à 50 %', () => {
+    const p = byLabel('Lo-fi');
+    expect(p.rack.map((fx) => fx.kind)).toEqual(['distortion', 'chorus', 'bitcrusher']);
+    expect(p.rack[2]).toEqual({ kind: 'bitcrusher', mix: 0.5, params: { bits: 10, downsample: 2 } });
+  });
+
+  it('aucune ambiance n\'utilise le karaoké', () => {
+    for (const p of AMBIENCE_PRESETS) expect(p.rack.some((fx) => fx.kind === 'karaoke')).toBe(false);
+  });
+
   it('les presets sont figés en pratique (les tableaux ne sont pas partagés entre presets)', () => {
     const gains = AMBIENCE_PRESETS.map((p) => p.eqGains);
     expect(new Set(gains).size).toBe(gains.length);

@@ -12,6 +12,12 @@
   @if (s.kind === 'orbit') {
     <p class="note">Écoutez au casque pour profiter de l'effet 8D.</p>
   }
+  @if (s.kind === 'karaoke') {
+    <p class="note">Retire ce qui est au centre du mixage stéréo (souvent la voix). Sur un morceau mono, seules les basses restent.</p>
+  }
+  @if (s.kind === 'bitcrusher' && bitcrusherUnavailable()) {
+    <p class="note">Traitement indisponible dans ce navigateur : le son passe sans effet.</p>
+  }
 
   @if (presets().length > 0) {
     <div class="param">

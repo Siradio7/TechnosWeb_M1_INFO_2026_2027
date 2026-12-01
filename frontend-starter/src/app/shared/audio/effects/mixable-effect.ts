@@ -67,6 +67,11 @@ export abstract class MixableEffect implements RackEffect {
     processOut.connect(this.wetGain);
   }
 
+  /** Raccorde un nœud à l'entrée du chemin humide (insertion différée d'un traitement). */
+  protected connectToWet(node: AudioNode): void {
+    node.connect(this.wetGain);
+  }
+
   /** Applique une valeur (déjà bornée) aux nœuds audio. */
   protected abstract applyParam(key: string, value: number): void;
 

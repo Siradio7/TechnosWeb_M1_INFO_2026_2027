@@ -183,7 +183,7 @@ describe('PlaybackControlsComponent', () => {
       const msg = confirmSpy.mock.calls[0][0] as string;
       expect(msg).toContain('les 2 pédales actuelles');
       expect(msg).toContain('« Lo-fi »');
-      expect(rack.slots().map((s) => s.kind)).toEqual(['distortion', 'chorus']);
+      expect(rack.slots().map((s) => s.kind)).toEqual(['distortion', 'chorus', 'bitcrusher']);
       expect(player.playbackRate()).toBe(0.95);
       expect(live().textContent).toContain('Ambiance « Lo-fi » appliquée');
     });

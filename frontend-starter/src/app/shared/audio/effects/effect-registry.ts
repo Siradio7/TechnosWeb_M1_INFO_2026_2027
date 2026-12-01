@@ -1,3 +1,4 @@
+import { BITCRUSHER_DEFAULT_MIX, BITCRUSHER_PARAMS, BitcrusherEffect } from './bitcrusher.effect';
 import { BALANCE_DEFAULT_MIX, BALANCE_PARAMS, BalanceEffect } from './balance.effect';
 import { CHORUS_DEFAULT_MIX, CHORUS_PARAMS, ChorusEffect } from './chorus.effect';
 import { COMPRESSOR_DEFAULT_MIX, COMPRESSOR_PARAMS, CompressorEffect } from './compressor.effect';
@@ -5,6 +6,7 @@ import { DELAY_DEFAULT_MIX, DELAY_PARAMS, DelayEffect } from './delay.effect';
 import { DISTORTION_DEFAULT_MIX, DISTORTION_PARAMS, DistortionEffect } from './distortion.effect';
 import { EffectParamDef } from './effect-param';
 import { FLANGER_DEFAULT_MIX, FLANGER_PARAMS, FlangerEffect } from './flanger.effect';
+import { KARAOKE_DEFAULT_MIX, KARAOKE_PARAMS, KaraokeEffect } from './karaoke.effect';
 import { ORBIT_DEFAULT_MIX, ORBIT_PARAMS, OrbitEffect } from './orbit.effect';
 import { PHASER_DEFAULT_MIX, PHASER_PARAMS, PhaserEffect } from './phaser.effect';
 import { REVERB_DEFAULT_MIX, REVERB_PARAMS, ReverbEffect } from './reverb.effect';
@@ -128,6 +130,29 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
       { name: 'dizzy', label: 'Tournis', params: { rate: 0.5, radius: 1.5 } },
     ],
   },
+  bitcrusher: {
+    label: 'Bitcrusher',
+    create: (ctx, params) => new BitcrusherEffect(ctx, params),
+    paramDefs: BITCRUSHER_PARAMS,
+    defaultMix: BITCRUSHER_DEFAULT_MIX,
+    primaryParams: ['bits', 'downsample'],
+    presets: [
+      { name: 'console-8bit', label: 'Console 8 bits', params: { bits: 6, downsample: 8 } },
+      { name: 'light-lofi', label: 'Lo-fi léger', params: { bits: 12, downsample: 2 } },
+      { name: 'broken-radio', label: 'Radio cassée', params: { bits: 4, downsample: 16 } },
+    ],
+  },
+  karaoke: {
+    label: 'Karaoké',
+    create: (ctx) => new KaraokeEffect(ctx),
+    paramDefs: KARAOKE_PARAMS,
+    defaultMix: KARAOKE_DEFAULT_MIX,
+    primaryParams: ['strength', 'bassCutoff', 'bassLevel'],
+    presets: [
+      { name: 'vocals-removed', label: 'Voix retirée', params: { strength: 1, bassCutoff: 150, bassLevel: 1 } },
+      { name: 'soft', label: 'Doux', params: { strength: 0.7, bassCutoff: 200, bassLevel: 0.8 } },
+    ],
+  },
 };
 
 /** Liste ordonnée des types d'effets. */
@@ -140,6 +165,8 @@ export const RACK_EFFECT_KINDS: readonly RackEffectKind[] = [
   'phaser',
   'tremolo',
   'distortion',
+  'bitcrusher',
   'balance',
   'orbit',
+  'karaoke',
 ];

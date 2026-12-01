@@ -12,7 +12,9 @@ export type RackEffectKind =
   | 'tremolo'
   | 'distortion'
   | 'balance'
-  | 'orbit';
+  | 'orbit'
+  | 'bitcrusher'
+  | 'karaoke';
 
 /** Effet du pédalier : paramètres réglables, mélange dry/wet et bypass. */
 export interface RackEffect extends AudioEffect {
