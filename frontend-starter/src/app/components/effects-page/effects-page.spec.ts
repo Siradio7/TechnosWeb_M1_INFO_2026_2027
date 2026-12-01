@@ -4,6 +4,7 @@ import { EffectsPageComponent } from './effects-page';
 import { installFakeAudioContext } from '../../shared/testing/fake-audio-context';
 import { routes } from '../../routes';
 import { authGuard } from '../../shared/guards/auth.guard';
+import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 
 describe('EffectsPageComponent', () => {
   let restore: () => void;
@@ -22,27 +23,27 @@ describe('EffectsPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('affiche un titre et le panneau égaliseur', async () => {
+  it("affiche le titre « Studio » et l'éditeur de courbe d'égalisation", async () => {
     const fixture = TestBed.createComponent(EffectsPageComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('h1')?.textContent).toContain('Effets');
-    expect(el.querySelector('app-equalizer-panel')).not.toBeNull();
-    expect(el.querySelectorAll('input[type="range"]')).toHaveLength(10);
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Studio');
+    expect(el.querySelector('app-equalizer-panel')).toBeNull();
+    const eq = el.querySelector('app-eq-curve-editor');
+    expect(eq).not.toBeNull();
+    expect(eq!.querySelectorAll('[role="slider"]')).toHaveLength(10);
   });
 
-  it("affiche le visualiseur au-dessus de l'égaliseur", async () => {
+  it("n'affiche plus de visualiseur sur la page", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const fixture = TestBed.createComponent(EffectsPageComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    const viz = el.querySelector('app-visualizer');
-    const eq = el.querySelector('app-equalizer-panel');
-    expect(viz).not.toBeNull();
-    expect(viz!.querySelector('canvas[role="img"]')).not.toBeNull();
-    expect(viz!.compareDocumentPosition(eq!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(el.querySelector('app-visualizer')).toBeNull();
+    expect(el.querySelector('canvas')).toBeNull();
+    expect(el.querySelector('app-eq-curve-editor')).not.toBeNull();
   });
 
   it("la route 'effects' charge la page et est protégée par authGuard", () => {
@@ -60,9 +61,49 @@ describe('EffectsPageComponent', () => {
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
     const rack = el.querySelector('app-effects-rack');
-    const eq = el.querySelector('app-equalizer-panel');
+    const eq = el.querySelector('app-eq-curve-editor');
     expect(rack).not.toBeNull();
     expect(rack!.textContent).toContain('Pédalier');
     expect(eq!.compareDocumentPosition(rack!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  describe('parcours du signal', () => {
+    const path = (el: HTMLElement) => el.querySelector('[aria-label="Parcours du signal"]') as HTMLElement;
+    const steps = (el: HTMLElement) =>
+      Array.from(path(el).querySelectorAll('li:not([aria-hidden="true"])')).map((li) => li.textContent!.trim());
+
+    it('liste Entrée → Égaliseur → pédales → Sortie, flèches masquées', async () => {
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(path(el).tagName).toBe('OL');
+      expect(steps(el)).toEqual(['Entrée', 'Égaliseur', '0 pédale', 'Sortie']);
+      expect(path(el).querySelectorAll('li[aria-hidden="true"]')).toHaveLength(3);
+      // Le parcours précède l'éditeur de courbe.
+      expect(path(el).compareDocumentPosition(el.querySelector('app-eq-curve-editor')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('« 1 pédale » / « N pédales » selon les pédales ACTIVES (les contournées ne comptent pas)', async () => {
+      const rack = TestBed.inject(EffectsRackService);
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      const el: HTMLElement = fixture.nativeElement;
+      const render = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      rack.add('compressor');
+      await render();
+      expect(steps(el)[2]).toBe('1 pédale');
+      rack.add('delay');
+      rack.add('reverb');
+      await render();
+      expect(steps(el)[2]).toBe('3 pédales');
+      rack.setEnabled(rack.slots()[1].uid, false);
+      await render();
+      expect(steps(el)[2]).toBe('2 pédales');
+      rack.setEnabled(rack.slots()[0].uid, false);
+      await render();
+      expect(steps(el)[2]).toBe('1 pédale');
+    });
   });
 });

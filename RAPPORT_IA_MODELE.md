@@ -570,3 +570,23 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Les shaders et programmes n'étaient pas libérés quand la compilation échouait.
   - La détection du plein écran était incomplète.
 * **Vérifications :** 158 tests ajoutés, dont un faux contexte WebGL2 (`shared/testing/fake-webgl2.ts`) et un test qui simule des basses à 10 Hz pour vérifier qu'il y a au plus 3 flashs par seconde. Frontend : 1022 tests sur 1022 réussis, et `ng build` réussit. Vérifié dans le navigateur : les shaders compilent, les 6 presets s'affichent, et la console ne montre aucune erreur.
+
+## Refonte UI — UI4 (Studio : égaliseur en courbe et pédales à potentiomètres)
+
+* **Modifications apportées :**
+  - `shared/components/knob/` : un potentiomètre `app-knob` (`role="slider"`, aria complet).
+    - Clavier : flèches, Page précédente/suivante, Début/Fin.
+    - Glisser vertical avec capture du pointeur (Maj pour la précision ×5), et double-clic pour revenir à la valeur par défaut.
+    - La géométrie de l'arc de 270° est calculée par la fonction pure `knobGeometry`.
+  - `shared/audio/effects/format-param.ts` : un formatage partagé des valeurs (dB signés avec le vrai signe moins, Hz/kHz, s/ms, ratio, %).
+  - `components/eq-curve-editor/` : l'égaliseur affiché en courbe SVG, avec 10 poignées `role="slider"` réglables à la souris et au clavier, les presets en boutons et la mention « Personnalisé ». Il remplace `equalizer-panel`.
+  - `components/pedal/` et `components/effects-rack/` : une grille de pédales (`cdkDropListOrientation="mixed"`), chacune avec un voyant, 3 potentiomètres (`primaryParams` du registre) et un interrupteur Actif/Contourné. Sous la grille, un panneau détaille la pédale sélectionnée.
+  - `components/effects-page/` : la page « Studio », avec le parcours du signal.
+* **Défauts trouvés (sous-agent de test et vérification dans le navigateur), puis corrigés :**
+  - Le glisser restait actif après une perte de capture du pointeur (`lostpointercapture`).
+  - La valeur sautait quand on appuyait sur Maj en cours de glisser, et une poignée saisie hors de son centre faisait aussi sauter la valeur.
+  - La sélection implicite n'était pas mémorisée : la pédale affichée changeait après un déplacement.
+  - Le focus était perdu après avoir retiré la dernière pédale ou après « Tout retirer ».
+  - L'affichage donnait « +0 dB » pour une petite valeur arrondie à zéro, et les pédales et le panneau détaillé formataient les valeurs différemment.
+  - Les libellés des potentiomètres se chevauchaient.
+* **Vérifications :** 116 tests ajoutés et 8 tests adaptés à la nouvelle structure. Frontend : 1143 tests sur 1143 réussis, et `ng build` réussit. Vérifié dans le navigateur : courbe, pédales et réglages détaillés.

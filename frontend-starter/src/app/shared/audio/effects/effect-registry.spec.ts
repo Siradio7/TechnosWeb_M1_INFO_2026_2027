@@ -145,3 +145,31 @@ describe('EFFECT_REGISTRY', () => {
     expect(EFFECT_REGISTRY.orbit.label).toBe('Son 8D');
   });
 });
+
+describe('EFFECT_REGISTRY.primaryParams (UI4)', () => {
+  it.each(RACK_EFFECT_KINDS)('%s : 1 à 3 clés distinctes, toutes présentes dans paramDefs', (kind) => {
+    const entry = EFFECT_REGISTRY[kind];
+    const keys = entry.primaryParams;
+    expect(keys).toBeDefined();
+    expect(keys!.length).toBeGreaterThanOrEqual(1);
+    expect(keys!.length).toBeLessThanOrEqual(3);
+    expect(new Set(keys).size).toBe(keys!.length);
+    const defKeys = entry.paramDefs.map((d) => d.key);
+    for (const k of keys!) expect(defKeys).toContain(k);
+  });
+
+  it('valeurs attendues', () => {
+    expect(Object.fromEntries(RACK_EFFECT_KINDS.map((k) => [k, EFFECT_REGISTRY[k].primaryParams]))).toEqual({
+      compressor: ['threshold', 'ratio', 'makeup'],
+      delay: ['time', 'feedback', 'tone'],
+      reverb: ['duration', 'tone', 'decay'],
+      chorus: ['rate', 'depth', 'delay'],
+      flanger: ['rate', 'depth', 'feedback'],
+      phaser: ['rate', 'depth', 'feedback'],
+      tremolo: ['rate', 'depth'],
+      distortion: ['drive', 'tone', 'level'],
+      balance: ['pan'],
+      orbit: ['rate', 'radius'],
+    });
+  });
+});

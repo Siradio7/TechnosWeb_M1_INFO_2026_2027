@@ -1,3 +1,4 @@
+import { formatParam } from '../../shared/audio/effects/format-param';
 import { Component, computed, input, output } from '@angular/core';
 import { EffectParamDef } from '../../shared/audio/effects/effect-param';
 import { EFFECT_REGISTRY } from '../../shared/audio/effects/effect-registry';
@@ -43,11 +44,9 @@ export class EffectSlotComponent {
   }
 
   /** Valeur formatée avec son unité. */
+  /** Même formatage que sur les pédales (dB signé, kHz, ms, %…). */
   formatParam(def: EffectParamDef): string {
-    const v = this.paramValue(def);
-    const decimals = def.step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(def.step)));
-    const text = v.toFixed(decimals);
-    return def.unit ? `${text} ${def.unit}` : text;
+    return formatParam(def, this.paramValue(def));
   }
 
   onEnabled(event: Event): void {

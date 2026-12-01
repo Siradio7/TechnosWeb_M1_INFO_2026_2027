@@ -84,13 +84,14 @@ describe('EffectSlotComponent', () => {
     expect(params.map(labelFor)).toEqual(['Seuil', 'Ratio', 'Genou', 'Attaque', 'Relâchement', 'Gain de compensation']);
     const [threshold, ratio, , attack, , makeup] = params;
     expect([threshold.min, threshold.max, threshold.step, threshold.value]).toEqual(['-60', '0', '1', '-20']);
-    expect(threshold.getAttribute('aria-valuetext')).toBe('-20 dB');
-    expect(ratio.getAttribute('aria-valuetext')).toBe('4.5 :1');
+    expect(threshold.getAttribute('aria-valuetext')).toBe('−20 dB');
+    expect(ratio.getAttribute('aria-valuetext')).toBe('4.5:1');
     expect(ratio.value).toBe('4.5');
-    expect(attack.getAttribute('aria-valuetext')).toBe('0.003 s');
-    expect(makeup.getAttribute('aria-valuetext')).toBe('6.0 dB');
+    expect(attack.getAttribute('aria-valuetext')).toBe('3 ms');
+    expect(makeup.getAttribute('aria-valuetext')).toBe('+6.0 dB');
     const outputs = Array.from(el.querySelectorAll('output')).map((o) => o.textContent!.trim());
-    expect(outputs).toEqual(['35 %', '-20 dB', '4.5 :1', '30 dB', '0.003 s', '0.25 s', '6.0 dB']);
+    // Même formatage que les pédales (formatParam partagé) : signe moins typographique, ms, dB signés.
+    expect(outputs).toEqual(['35 %', '−20 dB', '4.5:1', '+30 dB', '3 ms', '250 ms', '+6.0 dB']);
     expect(new Set(sliders().map((s) => s.id)).size).toBe(7);
   });
 
@@ -113,7 +114,7 @@ describe('EffectSlotComponent', () => {
     expect(el.querySelector('h3')!.textContent).toContain('Écho');
     await render({ uid: 'x', kind: 'distortion', enabled: true, mix: 1, params: { drive: 30, tone: 6000, level: -6 } });
     expect(sliders()).toHaveLength(4);
-    expect(sliders()[3].getAttribute('aria-valuetext')).toBe('-6.0 dB');
+    expect(sliders()[3].getAttribute('aria-valuetext')).toBe('−6.0 dB');
   });
 
   it('Monter désactivé en tête, Descendre désactivé en fin', async () => {

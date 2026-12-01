@@ -1,0 +1,77 @@
+<section class="eq" aria-labelledby="eq-title" [class.off]="!eq.enabled()">
+  <header class="head">
+    <h2 id="eq-title">Égaliseur 10 bandes</h2>
+    <div class="controls">
+      <div class="presets" role="group" aria-label="Presets d'égalisation">
+        @for (p of presets; track p.name) {
+          <button
+            type="button"
+            class="pill"
+            [class.active]="eq.preset() === p.name"
+            [attr.aria-pressed]="eq.preset() === p.name"
+            (click)="onPreset(p.name)"
+          >
+            {{ p.label }}
+          </button>
+        }
+        @if (eq.preset() === 'custom') {
+          <span class="custom">Personnalisé</span>
+        }
+      </div>
+      <label class="switch">
+        <input type="checkbox" [checked]="eq.enabled()" (change)="onEnabled($event)" />
+        Activer l'égaliseur
+      </label>
+      <button type="button" class="btn-secondary" (click)="eq.reset()">Réinitialiser</button>
+    </div>
+  </header>
+
+  <div class="scroller">
+    <div class="board">
+      <div class="stage">
+        <svg [attr.viewBox]="viewBox" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          @for (g of guides; track g.db) {
+            <line class="guide" [class.zero]="g.db === 0" x1="0" x2="1000" [attr.y1]="g.y" [attr.y2]="g.y" />
+          }
+          <g [attr.transform]="curveTransform">
+            <path class="area" [attr.d]="area()" />
+            <path class="curve" [attr.d]="curve()" />
+          </g>
+        </svg>
+        @for (band of bands; track band.frequency; let i = $index) {
+          @let db = eq.gains()[i];
+          <div
+            class="handle"
+            role="slider"
+            tabindex="0"
+            [attr.aria-label]="bandLabel(band.label)"
+            [attr.aria-valuemin]="min"
+            [attr.aria-valuemax]="max"
+            [attr.aria-valuenow]="db"
+            [attr.aria-valuetext]="formatDb(db)"
+            aria-orientation="vertical"
+            [style.left.%]="leftPercent(i)"
+            [style.top.%]="topPercent(db)"
+            (keydown)="onKeydown(i, $event)"
+            (pointerdown)="onPointerDown(i, $event)"
+            (pointermove)="onPointerMove(i, $event)"
+            (pointerup)="onPointerUp($event)"
+            (pointercancel)="onPointerUp($event)"
+            (lostpointercapture)="dragIndex = -1"
+            (dblclick)="onDoubleClick(i)"
+          >
+            <span class="dot" aria-hidden="true"></span>
+          </div>
+        }
+      </div>
+      <ol class="scale" aria-hidden="true">
+        @for (band of bands; track band.frequency; let i = $index) {
+          <li>
+            <span class="freq">{{ band.label }}</span>
+            <span class="val">{{ formatDb(eq.gains()[i]) }}</span>
+          </li>
+        }
+      </ol>
+    </div>
+  </div>
+</section>

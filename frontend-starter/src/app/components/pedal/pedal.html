@@ -1,0 +1,46 @@
+@let s = slot();
+<article class="pedal" [class.selected]="selected()" [class.bypassed]="!s.enabled" [attr.aria-labelledby]="titleId()">
+  <div class="top">
+    <button
+      type="button"
+      class="select"
+      [attr.aria-pressed]="selected()"
+      [attr.aria-label]="'Régler ' + label()"
+      (click)="select.emit()"
+    ></button>
+    <div class="ident">
+      <span class="pos" aria-hidden="true">{{ index() + 1 }}</span>
+      <span class="led" [class.on]="s.enabled" aria-hidden="true"></span>
+      <h3 class="name" [id]="titleId()">{{ label() }}</h3>
+    </div>
+    <span class="grip" cdkDragHandle aria-hidden="true" title="Glisser pour déplacer">
+      <app-icon name="grip" [size]="18" />
+    </span>
+  </div>
+  <div class="knobs">
+    @for (k of knobs(); track k.key) {
+      <app-knob
+        [value]="k.value"
+        [min]="k.min"
+        [max]="k.max"
+        [step]="k.step"
+        [defaultValue]="k.defaultValue"
+        [label]="k.label"
+        [valueText]="k.valueText"
+        [size]="48"
+        [disabled]="!s.enabled"
+        (valueChange)="onKnob(k, $event)"
+      />
+    }
+  </div>
+  <button
+    type="button"
+    class="toggle"
+    [class.on]="s.enabled"
+    [attr.aria-pressed]="s.enabled"
+    [attr.aria-label]="(s.enabled ? 'Désactiver ' : 'Activer ') + label()"
+    (click)="enabledChange.emit(!s.enabled)"
+  >
+    {{ s.enabled ? 'Actif' : 'Contourné' }}
+  </button>
+</article>

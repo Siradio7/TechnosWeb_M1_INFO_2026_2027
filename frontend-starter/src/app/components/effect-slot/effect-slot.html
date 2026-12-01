@@ -2,7 +2,7 @@
 @let id = s.uid;
 <article class="slot" [class.disabled]="!s.enabled" [attr.aria-label]="label()">
   <header class="head">
-    <h3>{{ index() + 1 }}. {{ label() }}</h3>
+    <h3>{{ index() + 1 }}. {{ label() }} · réglages détaillés</h3>
     <label class="switch">
       <input type="checkbox" [checked]="s.enabled" (change)="onEnabled($event)" [attr.aria-label]="'Activer ' + label()" />
       Activé

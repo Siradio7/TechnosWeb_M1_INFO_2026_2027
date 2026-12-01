@@ -26,6 +26,8 @@ export interface EffectRegistryEntry {
   paramDefs: readonly EffectParamDef[];
   defaultMix: number;
   presets?: readonly EffectPreset[];
+  /** Clés des réglages principaux, affichés en potentiomètres sur la pédale (3 au plus). */
+  primaryParams?: readonly string[];
 }
 
 /** Registre des effets disponibles dans le pédalier. */
@@ -35,18 +37,21 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
     create: (ctx) => new CompressorEffect(ctx),
     paramDefs: COMPRESSOR_PARAMS,
     defaultMix: COMPRESSOR_DEFAULT_MIX,
+    primaryParams: ['threshold', 'ratio', 'makeup'],
   },
   delay: {
     label: 'Écho',
     create: (ctx) => new DelayEffect(ctx),
     paramDefs: DELAY_PARAMS,
     defaultMix: DELAY_DEFAULT_MIX,
+    primaryParams: ['time', 'feedback', 'tone'],
   },
   reverb: {
     label: 'Réverbération',
     create: (ctx, params) => new ReverbEffect(ctx, params),
     paramDefs: REVERB_PARAMS,
     defaultMix: REVERB_DEFAULT_MIX,
+    primaryParams: ['duration', 'tone', 'decay'],
     presets: [
       { name: 'small-room', label: 'Petite pièce', params: { duration: 0.6, decay: 4, preDelay: 0.005, tone: 9000 } },
       { name: 'hall', label: 'Salle', params: { duration: 1.8, decay: 3, preDelay: 0.02, tone: 7000 } },
@@ -59,6 +64,7 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
     create: (ctx) => new ChorusEffect(ctx),
     paramDefs: CHORUS_PARAMS,
     defaultMix: CHORUS_DEFAULT_MIX,
+    primaryParams: ['rate', 'depth', 'delay'],
     presets: [
       { name: 'light', label: 'Léger', params: { rate: 0.8, depth: 0.002, delay: 0.02 } },
       { name: 'thick', label: 'Épais', params: { rate: 1.5, depth: 0.006, delay: 0.035 } },
@@ -69,6 +75,7 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
     create: (ctx) => new FlangerEffect(ctx),
     paramDefs: FLANGER_PARAMS,
     defaultMix: FLANGER_DEFAULT_MIX,
+    primaryParams: ['rate', 'depth', 'feedback'],
     presets: [
       { name: 'jet', label: 'Jet', params: { rate: 0.15, depth: 0.003, delay: 0.007, feedback: 0.7 } },
       { name: 'metallic', label: 'Métallique', params: { rate: 0.8, depth: 0.0012, delay: 0.0045, feedback: 0.85 } },
@@ -79,6 +86,7 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
     create: (ctx) => new PhaserEffect(ctx),
     paramDefs: PHASER_PARAMS,
     defaultMix: PHASER_DEFAULT_MIX,
+    primaryParams: ['rate', 'depth', 'feedback'],
     presets: [
       { name: 'slow', label: 'Lent', params: { rate: 0.2, depth: 1000, frequency: 1200, feedback: 0.4 } },
       { name: 'fast', label: 'Rapide', params: { rate: 2.5, depth: 600, frequency: 900, feedback: 0.2 } },
@@ -89,6 +97,7 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
     create: (ctx) => new TremoloEffect(ctx),
     paramDefs: TREMOLO_PARAMS,
     defaultMix: TREMOLO_DEFAULT_MIX,
+    primaryParams: ['rate', 'depth'],
     presets: [
       { name: 'soft', label: 'Doux', params: { rate: 3, depth: 0.3 } },
       { name: 'helicopter', label: 'Hélicoptère', params: { rate: 12, depth: 1 } },
@@ -99,18 +108,21 @@ export const EFFECT_REGISTRY: Record<RackEffectKind, EffectRegistryEntry> = {
     create: (ctx) => new DistortionEffect(ctx),
     paramDefs: DISTORTION_PARAMS,
     defaultMix: DISTORTION_DEFAULT_MIX,
+    primaryParams: ['drive', 'tone', 'level'],
   },
   balance: {
     label: 'Balance',
     create: (ctx) => new BalanceEffect(ctx),
     paramDefs: BALANCE_PARAMS,
     defaultMix: BALANCE_DEFAULT_MIX,
+    primaryParams: ['pan'],
   },
   orbit: {
     label: 'Son 8D',
     create: (ctx) => new OrbitEffect(ctx),
     paramDefs: ORBIT_PARAMS,
     defaultMix: ORBIT_DEFAULT_MIX,
+    primaryParams: ['rate', 'radius'],
     presets: [
       { name: 'slow', label: 'Lent', params: { rate: 0.05, radius: 2 } },
       { name: 'dizzy', label: 'Tournis', params: { rate: 0.5, radius: 1.5 } },

@@ -1,0 +1,33 @@
+@let g = geometry();
+<div
+  class="dial"
+  role="slider"
+  [attr.tabindex]="disabled() ? null : 0"
+  [attr.aria-label]="label()"
+  [attr.aria-valuemin]="min()"
+  [attr.aria-valuemax]="max()"
+  [attr.aria-valuenow]="value()"
+  [attr.aria-valuetext]="valueText()"
+  [attr.aria-disabled]="disabled()"
+  [class.disabled]="disabled()"
+  [style.width.px]="size()"
+  [style.height.px]="size()"
+  (keydown)="onKeydown($event)"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerUp($event)"
+  (lostpointercapture)="endDrag()"
+  (dblclick)="onDoubleClick()"
+>
+  <svg [attr.viewBox]="'0 0 ' + size() + ' ' + size()" [attr.width]="size()" [attr.height]="size()" aria-hidden="true" focusable="false">
+    <path class="track" [attr.d]="g.trackPath" [attr.stroke-width]="stroke" />
+    @if (g.valuePath) {
+      <path class="value" [attr.d]="g.valuePath" [attr.stroke-width]="stroke" />
+    }
+    <circle class="cap" [attr.cx]="center()" [attr.cy]="center()" [attr.r]="center() * 0.62" />
+    <line class="needle" [attr.x1]="center()" [attr.y1]="center()" [attr.x2]="g.pointerX" [attr.y2]="g.pointerY" />
+  </svg>
+</div>
+<span class="label" aria-hidden="true" [attr.title]="label()">{{ label() }}</span>
+<span class="text" aria-hidden="true">{{ valueText() }}</span>
