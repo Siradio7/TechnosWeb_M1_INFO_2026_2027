@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { EffectsRackComponent } from '../effects-rack/effects-rack';
 import { EqCurveEditorComponent } from '../eq-curve-editor/eq-curve-editor';
+import { PlaybackControlsComponent } from '../playback-controls/playback-controls';
 
-/** Page « Studio » : parcours du signal, égaliseur en courbe et pédalier. */
+/** Page « Studio » : parcours du signal, vitesse et ambiances, égaliseur en courbe et pédalier. */
 @Component({
-  imports: [EqCurveEditorComponent, EffectsRackComponent],
+  imports: [PlaybackControlsComponent, EqCurveEditorComponent, EffectsRackComponent],
   templateUrl: './effects-page.html',
   styleUrl: './effects-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

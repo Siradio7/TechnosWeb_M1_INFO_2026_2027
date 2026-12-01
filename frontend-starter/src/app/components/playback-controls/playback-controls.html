@@ -1,0 +1,43 @@
+<section class="card" aria-labelledby="playback-title">
+  <h2 id="playback-title">Vitesse et ambiances</h2>
+  <div class="speed">
+    <app-knob
+      label="Vitesse"
+      [value]="player.playbackRate()"
+      [min]="min"
+      [max]="max"
+      [step]="step"
+      [defaultValue]="1"
+      [valueText]="rateText()"
+      [size]="64"
+      (valueChange)="player.setPlaybackRate($event)" />
+    <div class="pitch">
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="player.preservePitch()"
+          (change)="onPreservePitch($event)"
+          aria-describedby="pitch-help" />
+        Conserver la hauteur
+      </label>
+      <p id="pitch-help" class="help">Décochez pour l'effet slowed / nightcore</p>
+    </div>
+    <button
+      type="button"
+      class="reset"
+      (click)="player.setPlaybackRate(1)"
+      [disabled]="player.playbackRate() === 1"
+      aria-label="Revenir à la vitesse normale">×1</button>
+  </div>
+  <ul class="grid" aria-label="Ambiances">
+    @for (p of presets; track p.name) {
+      <li>
+        <button type="button" class="ambience" (click)="applyAmbience(p)">
+          <span class="title">{{ p.label }}</span>
+          <span class="desc">{{ p.description }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+  <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+</section>

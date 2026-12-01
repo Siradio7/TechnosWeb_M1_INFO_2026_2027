@@ -300,4 +300,85 @@ describe('EqualizerService', () => {
       expect((currentEq()!.input as unknown as FakeGainNode).context).toBe(engine.context);
     });
   });
+
+  describe('F10 — setGains', () => {
+    const LOFI = [0, 1, 2, 2, 1, 0, -2, -5, -9, -12];
+
+    it("remplace les 10 gains, preset 'custom' et persiste en une seule écriture", () => {
+      const eq = create();
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      eq.setGains(LOFI);
+      expect(eq.gains()).toEqual(LOFI);
+      expect(eq.preset()).toBe('custom');
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(stored()).toEqual({ gains: LOFI, preset: 'custom', enabled: true });
+      setItem.mockRestore();
+    });
+
+    it('valeurs bornées à [−12, 12] et NaN → 0', () => {
+      const eq = create();
+      eq.setGains([30, -30, NaN, 12, -12, 0.5, Infinity, -Infinity, 0, 1]);
+      expect(eq.gains()).toEqual([12, -12, 0, 12, -12, 0.5, 12, -12, 0, 1]);
+    });
+
+    it.each(Object.keys(EQ_PRESETS))("gains identiques au preset '%s' → ce preset", (name) => {
+      const eq = create();
+      eq.setGain(0, 3);
+      eq.setGains([...EQ_PRESETS[name as keyof typeof EQ_PRESETS].gains]);
+      expect(eq.preset()).toBe(name);
+    });
+
+    it("gains bornés égaux à un preset après bornage → ce preset ; écart d'une bande → 'custom'", () => {
+      const eq = create();
+      eq.setGains([0, 0, 0, 0, 0, 0, 0, 0, 0, -0]);
+      expect(eq.preset()).toBe('flat');
+      const almost = [...EQ_PRESETS.bass.gains];
+      almost[9] = 0.5;
+      eq.setGains(almost);
+      expect(eq.preset()).toBe('custom');
+    });
+
+    it('longueur ≠ 10 : ignoré, rien écrit', () => {
+      const eq = create();
+      eq.applyPreset('rock');
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      eq.setGains([1, 2, 3]);
+      eq.setGains(new Array(11).fill(1));
+      eq.setGains([]);
+      expect(eq.gains()).toEqual(EQ_PRESETS.rock.gains);
+      expect(eq.preset()).toBe('rock');
+      expect(setItem).not.toHaveBeenCalled();
+      setItem.mockRestore();
+    });
+
+    it("ne modifie pas le tableau fourni et n'en garde pas la référence", () => {
+      const eq = create();
+      const input = [20, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      eq.setGains(input);
+      expect(input[0]).toBe(20);
+      input[1] = 5;
+      expect(eq.gains()[1]).toBe(0);
+    });
+
+    it("met à jour l'effet vivant (filtres) sans recréer l'instance", async () => {
+      const eq = create();
+      await engine.ensureStarted();
+      TestBed.tick();
+      const live = currentEq()!;
+      expect(live).toBeInstanceOf(EqualizerEffect);
+      eq.setGains(LOFI);
+      TestBed.tick();
+      expect(currentEq()).toBe(live);
+      expect(live.gains).toEqual(LOFI);
+      const filters = filtersOf(engine.context);
+      expect(filters.map((f) => f.gain.value)).toEqual(LOFI);
+    });
+
+    it("ne change pas l'activation", () => {
+      const eq = create();
+      eq.setEnabled(false);
+      eq.setGains(LOFI);
+      expect(eq.enabled()).toBe(false);
+    });
+  });
 });

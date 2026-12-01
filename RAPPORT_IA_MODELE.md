@@ -590,3 +590,18 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - L'affichage donnait « +0 dB » pour une petite valeur arrondie à zéro, et les pédales et le panneau détaillé formataient les valeurs différemment.
   - Les libellés des potentiomètres se chevauchaient.
 * **Vérifications :** 116 tests ajoutés et 8 tests adaptés à la nouvelle structure. Frontend : 1143 tests sur 1143 réussis, et `ng build` réussit. Vérifié dans le navigateur : courbe, pédales et réglages détaillés.
+
+## F10 — Vitesse, hauteur du son et ambiances
+
+* **Objectif :** changer la vitesse de lecture, avec ou sans conservation de la hauteur, et appliquer en un clic des ambiances qui combinent vitesse, égaliseur et pédalier.
+* **Modifications apportées :**
+  - `shared/services/player.service.ts` : les signaux `playbackRate` (de 0,5 à 1,5, pas de 0,05) et `preservePitch`.
+    - Ils sont appliqués à `playbackRate` et à `defaultPlaybackRate` de l'élément audio : sinon un nouveau `src` remet la vitesse à 1.
+    - Ils sont aussi appliqués à `preservesPitch` (et aux variantes webkit/moz).
+    - Le réglage est réappliqué à chaque piste et quand le moteur remplace l'élément, et il est mémorisé dans `localStorage`.
+  - `media-session.service.ts` : `setPositionState` reçoit la vitesse réelle.
+  - `equalizer.service.ts` : `setGains()`, qui reconnaît un preset exact. `effects-rack.service.ts` : `replaceAll()`, qui remplace toute la chaîne en une seule reconstruction.
+  - `shared/audio/ambience-presets.ts` et `ambience.service.ts` : 6 ambiances (Aucune, Slowed + Reverb, Nightcore, Lo-fi, Concert, Radio).
+  - `components/playback-controls/` : la section « Vitesse et ambiances » du Studio (potentiomètre de vitesse, « Conserver la hauteur », retour à ×1, cartes d'ambiance). Une confirmation est demandée avant de remplacer des pédales, et l'application est annoncée avec `aria-live`.
+  - Un badge « ×0,85 » dans la barre de lecture (le clic revient à ×1) et une étiquette de vitesse dans la vue « En cours de lecture ».
+* **Vérifications :** 133 tests ajoutés, et les faux `PlayerService` existants complétés. Le sous-agent de test n'a trouvé aucun défaut. Frontend : 1276 tests sur 1276 réussis, et `ng build` réussit. Vérifié dans le navigateur : à ×0,5, la lecture avance de 2 s en 4 s réelles, même après un changement de morceau.

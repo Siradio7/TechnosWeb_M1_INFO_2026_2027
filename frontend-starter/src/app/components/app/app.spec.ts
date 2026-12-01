@@ -47,6 +47,9 @@ describe('AppComponent (F2)', () => {
       repeat: signal('off'),
       hasNext: signal(false),
       hasPrevious: signal(false),
+      playbackRate: signal(1),
+      preservePitch: signal(true),
+      setPlaybackRate: vi.fn(),
       reset: vi.fn(() => calls.push('player.reset')),
     };
     vi.spyOn(console, 'debug').mockImplementation(() => undefined);
@@ -201,6 +204,9 @@ describe('AppComponent — coque UI1 (routeur réel)', () => {
       repeat: signal('off'),
       hasNext: signal(false),
       hasPrevious: signal(false),
+      playbackRate: signal(1),
+      preservePitch: signal(true),
+      setPlaybackRate: vi.fn(),
       reset: vi.fn(() => calls.push('player.reset')),
     };
     vi.spyOn(console, 'debug').mockImplementation(() => undefined);
@@ -407,6 +413,9 @@ describe('AppComponent — panneau FX (UI3)', () => {
       repeat: signal('off'),
       hasNext: signal(false),
       hasPrevious: signal(false),
+      playbackRate: signal(1),
+      preservePitch: signal(true),
+      setPlaybackRate: vi.fn(),
       reset: vi.fn(),
     };
     vi.spyOn(console, 'debug').mockImplementation(() => undefined);

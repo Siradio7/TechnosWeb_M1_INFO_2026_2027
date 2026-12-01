@@ -135,6 +135,43 @@ export class EffectsRackService implements OnDestroy {
     }
   }
 
+  /**
+   * Remplace toute la chaîne d'un coup (au plus MAX_SLOTS, kinds inconnus ignorés, valeurs bornées).
+   * Une seule écriture et une seule reconstruction ; les anciennes instances sont libérées par sync().
+   */
+  replaceAll(
+    defs: readonly {
+      kind: RackEffectKind;
+      mix?: number;
+      enabled?: boolean;
+      params?: Readonly<Record<string, number>>;
+    }[],
+  ): void {
+    const slots: RackSlot[] = [];
+    for (const d of defs) {
+      if (slots.length >= MAX_SLOTS) {
+        break;
+      }
+      if (!Object.hasOwn(EFFECT_REGISTRY, d.kind)) {
+        continue;
+      }
+      const entry = EFFECT_REGISTRY[d.kind];
+      const params: Record<string, number> = {};
+      for (const def of entry.paramDefs) {
+        const v = d.params && Object.hasOwn(d.params, def.key) ? d.params[def.key] : undefined;
+        params[def.key] = typeof v === 'number' && Number.isFinite(v) ? clampParam(def, v) : def.defaultValue;
+      }
+      slots.push({
+        uid: makeUid(),
+        kind: d.kind,
+        enabled: typeof d.enabled === 'boolean' ? d.enabled : true,
+        mix: d.mix === undefined ? entry.defaultMix : clampMix(d.mix, entry.defaultMix),
+        params,
+      });
+    }
+    this.update(slots);
+  }
+
   /** Retire tous les effets. */
   clear(): void {
     this.update([]);

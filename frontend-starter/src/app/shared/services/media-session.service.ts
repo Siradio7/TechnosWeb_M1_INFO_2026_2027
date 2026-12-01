@@ -58,10 +58,11 @@ export class MediaSessionService implements OnDestroy {
         () => {
           const duration = this.player.duration();
           const position = this.player.currentTime();
+          const playbackRate = this.player.playbackRate();
           if (typeof session.setPositionState !== 'function') return;
           if (!(duration > 0) || !Number.isFinite(duration)) return;
           try {
-            session.setPositionState({ duration, position: Math.min(position, duration), playbackRate: 1 });
+            session.setPositionState({ duration, position: Math.min(position, duration), playbackRate });
           } catch {
             // Valeurs refusées par le navigateur : on ignore.
           }

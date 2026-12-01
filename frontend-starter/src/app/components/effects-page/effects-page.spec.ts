@@ -106,4 +106,37 @@ describe('EffectsPageComponent', () => {
       expect(steps(el)[2]).toBe('1 pédale');
     });
   });
+
+  describe('F10 — section « Vitesse et ambiances »', () => {
+    it('présente au-dessus de l\'égaliseur, avec le potentiomètre Vitesse et les 6 ambiances', async () => {
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const pc = el.querySelector('app-playback-controls');
+      const eq = el.querySelector('app-eq-curve-editor');
+      expect(pc).not.toBeNull();
+      expect(pc!.querySelector('h2')!.textContent!.trim()).toBe('Vitesse et ambiances');
+      expect(pc!.querySelector('[role="slider"][aria-label="Vitesse"]')).not.toBeNull();
+      expect(pc!.querySelectorAll('button.ambience')).toHaveLength(6);
+      expect(pc!.compareDocumentPosition(eq!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // l'égaliseur garde ses 10 curseurs (le potentiomètre de vitesse n'y est pas compté)
+      expect(eq!.querySelectorAll('[role="slider"]')).toHaveLength(10);
+    });
+
+    it('appliquer une ambiance met à jour le parcours du signal', async () => {
+      vi.stubGlobal('confirm', vi.fn(() => true));
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const lofi = Array.from(el.querySelectorAll('button.ambience')).find((b) => b.textContent!.includes('Lo-fi')) as HTMLButtonElement;
+      lofi.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(TestBed.inject(EffectsRackService).slots()).toHaveLength(2);
+      expect(el.querySelector('.step.accent')!.textContent!.trim()).toBe('2 pédales');
+      vi.unstubAllGlobals();
+    });
+  });
 });

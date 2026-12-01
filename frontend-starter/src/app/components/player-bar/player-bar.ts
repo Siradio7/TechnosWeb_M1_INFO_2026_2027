@@ -7,6 +7,7 @@ import { PlayerService } from '../../shared/services/player.service';
 import { FxPanelService } from '../../shared/services/fx-panel.service';
 import { IconComponent } from '../../shared/components/icon/icon';
 import { formatTime } from './format-time';
+import { formatRate } from '../../shared/audio/format-rate';
 
 /** Barre de lecture fixe en bas de l'écran (contrôles du lecteur global). */
 @Component({
@@ -35,6 +36,9 @@ export class PlayerBarComponent {
         ? 'Répétition : toute la file'
         : 'Répétition : ce morceau';
   });
+
+  /** Vitesse formatée (« ×0,85 »). */
+  readonly rateText = computed(() => formatRate(this.player.playbackRate()));
 
   /** Nombre d'effets actifs (slots activés + égaliseur actif et non plat). */
   readonly activeFxCount = computed(() => {

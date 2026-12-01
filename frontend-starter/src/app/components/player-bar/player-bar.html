@@ -61,6 +61,13 @@
           aria-label="Position de lecture"
           [attr.aria-valuetext]="formatTime(player.currentTime()) + ' sur ' + formatTime(player.duration())" />
         <span aria-hidden="true">{{ formatTime(player.duration()) }}</span>
+        @if (player.playbackRate() !== 1) {
+          <button
+            type="button"
+            class="rate-badge"
+            (click)="player.setPlaybackRate(1)"
+            [attr.aria-label]="'Vitesse ' + rateText() + ' — revenir à la vitesse normale'">{{ rateText() }}</button>
+        }
       </div>
     </div>
 

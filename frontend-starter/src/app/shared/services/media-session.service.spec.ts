@@ -25,6 +25,7 @@ function createPlayerDouble() {
     isPlaying,
     currentTime: signal(0),
     duration: signal(0),
+    playbackRate: signal(1),
     togglePlay: vi.fn(() => isPlaying.update((p) => !p)),
     seek: vi.fn(),
     next: vi.fn(),
@@ -234,6 +235,44 @@ describe('MediaSessionService', () => {
       player.currentTime.set(30);
       TestBed.tick();
       expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 120, position: 30, playbackRate: 1 });
+      // F10 : une vitesse différente de 1 est transmise telle quelle.
+      player.playbackRate.set(0.85);
+      TestBed.tick();
+      expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 120, position: 30, playbackRate: 0.85 });
+    });
+
+    it('F10 : un changement de vitesse seul met à jour setPositionState (vitesse réelle, position conservée)', () => {
+      setup();
+      player.duration.set(200);
+      player.currentTime.set(50);
+      TestBed.tick();
+      session.setPositionState.mockClear();
+      player.playbackRate.set(1.25);
+      TestBed.tick();
+      expect(session.setPositionState).toHaveBeenCalledTimes(1);
+      expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 200, position: 50, playbackRate: 1.25 });
+      player.playbackRate.set(1);
+      TestBed.tick();
+      expect(session.setPositionState).toHaveBeenLastCalledWith({ duration: 200, position: 50, playbackRate: 1 });
+    });
+
+    it('F10 : vitesse inchangée → pas de nouvel appel (pas de boucle)', () => {
+      setup();
+      player.duration.set(200);
+      player.currentTime.set(50);
+      TestBed.tick();
+      session.setPositionState.mockClear();
+      player.playbackRate.set(1);
+      TestBed.tick();
+      TestBed.tick();
+      expect(session.setPositionState).not.toHaveBeenCalled();
+    });
+
+    it('F10 : vitesse ≠ 1 mais durée nulle → pas d\'appel', () => {
+      setup();
+      player.playbackRate.set(0.5);
+      TestBed.tick();
+      expect(session.setPositionState).not.toHaveBeenCalled();
     });
 
     it('la position est bornée à la durée', () => {

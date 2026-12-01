@@ -1,8 +1,29 @@
-import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AudioEngineService } from '../audio/audio-engine.service';
 import { Track } from '../models/track.model';
 import { Subscription } from 'rxjs';
 import { TrackService } from './track.service';
+
+/** Vitesse de lecture minimale. */
+export const MIN_PLAYBACK_RATE = 0.5;
+/** Vitesse de lecture maximale. */
+export const MAX_PLAYBACK_RATE = 1.5;
+/** Pas de réglage de la vitesse. */
+export const PLAYBACK_RATE_STEP = 0.05;
+
+const PLAYBACK_STORAGE_KEY = 'gpc_playback';
+
+/** Élément audio avec les variantes préfixées de preservesPitch. */
+type PitchAwareAudio = HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean };
+
+/** Borne la vitesse dans [MIN, MAX] et l'arrondit au pas (NaN → 1). */
+function normalizeRate(rate: number): number {
+  if (typeof rate !== 'number' || !Number.isFinite(rate)) return 1;
+  const clamped = Math.min(MAX_PLAYBACK_RATE, Math.max(MIN_PLAYBACK_RATE, rate));
+  const steps = Math.round(clamped / PLAYBACK_RATE_STEP);
+  // Arrondi à 2 décimales pour éviter les erreurs de flottants (0.8500000001).
+  return Math.round(steps * PLAYBACK_RATE_STEP * 100) / 100;
+}
 
 /** Mode de répétition de la file d'attente. */
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -34,6 +55,12 @@ export class PlayerService implements OnDestroy {
   readonly shuffle = this._shuffle.asReadonly();
   private readonly _repeat = signal<RepeatMode>('off');
   readonly repeat = this._repeat.asReadonly();
+  private readonly _playbackRate = signal(1);
+  /** Vitesse de lecture (1 = normale). */
+  readonly playbackRate = this._playbackRate.asReadonly();
+  private readonly _preservePitch = signal(true);
+  /** Conserve la hauteur du son quand la vitesse change. */
+  readonly preservePitch = this._preservePitch.asReadonly();
 
   /** Piste sélectionnée, ou null. */
   readonly currentTrack = computed<Track | null>(() => this._queue()[this._currentIndex()] ?? null);
@@ -71,7 +98,39 @@ export class PlayerService implements OnDestroy {
   };
 
   constructor() {
+    this.loadPlayback();
     this.bindDeck();
+    // Le moteur peut remplacer les éléments audio (nouveau contexte) : on se raccroche et on réapplique la vitesse.
+    effect(() => {
+      this.engine.generation();
+      this.engine.state();
+      untracked(() => {
+        this.bindDeck();
+        this.applyPlayback();
+      });
+    });
+  }
+
+  /** Règle la vitesse de lecture (bornée, arrondie au pas). */
+  setPlaybackRate(rate: number): void {
+    this._playbackRate.set(normalizeRate(rate));
+    this.applyPlayback();
+    this.savePlayback();
+  }
+
+  /** Active ou non la conservation de la hauteur. */
+  setPreservePitch(b: boolean): void {
+    this._preservePitch.set(b);
+    this.applyPlayback();
+    this.savePlayback();
+  }
+
+  /** Revient à la vitesse normale avec hauteur conservée. */
+  resetPlayback(): void {
+    this._playbackRate.set(1);
+    this._preservePitch.set(true);
+    this.applyPlayback();
+    this.savePlayback();
   }
 
   private get deck(): HTMLAudioElement {
@@ -175,7 +234,7 @@ export class PlayerService implements OnDestroy {
     this._repeat.update((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'));
   }
 
-  /** Arrête la lecture et vide la file (déconnexion). */
+  /** Arrête la lecture et vide la file (déconnexion). La vitesse, réglage utilisateur, est conservée. */
   reset(): void {
     this.stop();
     this._queue.set([]);
@@ -271,6 +330,7 @@ export class PlayerService implements OnDestroy {
         this.objectUrl = URL.createObjectURL(blob);
         const deck = this.deck;
         deck.src = this.objectUrl;
+        this.applyPlayback();
         this._loading.set(false);
         this.safePlay(deck);
       },
@@ -304,6 +364,45 @@ export class PlayerService implements OnDestroy {
     deck.addEventListener('durationchange', this.onDuration);
     deck.addEventListener('ended', this.onEnded);
     this.boundDeck = deck;
+    this.applyPlayback();
+  }
+
+  /** Applique vitesse et conservation de la hauteur à la platine 0. */
+  private applyPlayback(): void {
+    const deck = this.deck as PitchAwareAudio;
+    const rate = this._playbackRate();
+    const keep = this._preservePitch();
+    // defaultPlaybackRate : sinon un load() remet la vitesse à 1.
+    deck.defaultPlaybackRate = rate;
+    deck.playbackRate = rate;
+    deck.preservesPitch = keep;
+    if ('webkitPreservesPitch' in deck) deck.webkitPreservesPitch = keep;
+    if ('mozPreservesPitch' in deck) deck.mozPreservesPitch = keep;
+  }
+
+  private loadPlayback(): void {
+    try {
+      const raw = localStorage.getItem(PLAYBACK_STORAGE_KEY);
+      if (!raw) return;
+      const data: unknown = JSON.parse(raw);
+      if (typeof data !== 'object' || data === null) return;
+      const { rate, preservePitch } = data as { rate?: unknown; preservePitch?: unknown };
+      if (typeof rate === 'number' && Number.isFinite(rate)) this._playbackRate.set(normalizeRate(rate));
+      if (typeof preservePitch === 'boolean') this._preservePitch.set(preservePitch);
+    } catch {
+      // JSON invalide ou stockage indisponible : valeurs par défaut.
+    }
+  }
+
+  private savePlayback(): void {
+    try {
+      localStorage.setItem(
+        PLAYBACK_STORAGE_KEY,
+        JSON.stringify({ rate: this._playbackRate(), preservePitch: this._preservePitch() }),
+      );
+    } catch {
+      // Stockage indisponible : on ignore.
+    }
   }
 
   private unbindDeck(): void {

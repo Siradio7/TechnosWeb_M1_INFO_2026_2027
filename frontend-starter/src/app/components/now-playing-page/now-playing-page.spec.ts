@@ -62,6 +62,7 @@ describe('NowPlayingPageComponent', () => {
       currentIndex,
       currentTrack: computed(() => queue()[currentIndex()] ?? null),
       isPlaying: signal(false),
+      playbackRate: signal(1),
       playTrack: vi.fn(),
     };
     equalizer = { enabled: signal(true), gains: signal<readonly number[]>(FLAT), preset: signal('flat') };
@@ -181,6 +182,31 @@ describe('NowPlayingPageComponent', () => {
       equalizer.enabled.set(false);
       await render();
       expect(tags()).toEqual([]);
+    });
+
+    it('F10 : étiquette « Vitesse ×0,85 » en tête quand la vitesse ≠ 1', async () => {
+      const rate = player['playbackRate'] as ReturnType<typeof signal<number>>;
+      rate.set(0.85);
+      await render();
+      expect(tags()).toEqual(['Vitesse ×0,85']);
+      equalizer.gains.set([6, 5, 4, 2, 0, 0, 0, 0, 0, 0]);
+      equalizer.preset.set('bass');
+      rack.slots.set([{ uid: '1', kind: 'reverb', enabled: true, mix: 0.3, params: {} }]);
+      rate.set(1.25);
+      await render();
+      expect(tags()[0]).toBe('Vitesse ×1,25');
+      expect(tags().length).toBe(3);
+    });
+
+    it('F10 : pas d’étiquette de vitesse à ×1', async () => {
+      const rate = player['playbackRate'] as ReturnType<typeof signal<number>>;
+      rate.set(0.5);
+      await render();
+      expect(tags()).toEqual(['Vitesse ×0,5']);
+      rate.set(1);
+      await render();
+      expect(tags()).toEqual([]);
+      expect(el.textContent).not.toContain('Vitesse');
     });
   });
 

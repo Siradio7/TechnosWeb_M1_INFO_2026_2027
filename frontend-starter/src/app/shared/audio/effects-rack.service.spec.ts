@@ -715,4 +715,124 @@ describe('EffectsRackService', () => {
       expect(createBuffer).not.toHaveBeenCalled();
     });
   });
+
+  describe('F10 — replaceAll', () => {
+    it('remplace toute la chaîne avec params fournis, défauts pour le reste, enabled true par défaut', () => {
+      const rack = create();
+      rack.add('delay');
+      const oldUid = rack.slots()[0].uid;
+      rack.replaceAll([
+        { kind: 'reverb', mix: 0.45, params: { duration: 6, decay: 3 } },
+        { kind: 'compressor' },
+        { kind: 'distortion', enabled: false, mix: 0.3 },
+      ]);
+      const slots = rack.slots();
+      expect(slots.map((s) => s.kind)).toEqual(['reverb', 'compressor', 'distortion']);
+      expect(slots.some((s) => s.uid === oldUid)).toBe(false);
+      expect(new Set(slots.map((s) => s.uid)).size).toBe(3);
+      expect(slots[0].mix).toBe(0.45);
+      expect(slots[0].params).toEqual({ duration: 6, decay: 3, preDelay: 0.02, tone: 8000 });
+      expect(slots[0].enabled).toBe(true);
+      expect(slots[1].mix).toBe(EFFECT_REGISTRY.compressor.defaultMix);
+      expect(slots[1].params).toEqual(
+        Object.fromEntries(EFFECT_REGISTRY.compressor.paramDefs.map((d) => [d.key, d.defaultValue])),
+      );
+      expect(slots[2].enabled).toBe(false);
+      expect(slots[2].mix).toBe(0.3);
+    });
+
+    it('params et mix bornés ; NaN, clés inconnues ou héritées ignorées', () => {
+      const rack = create();
+      rack.replaceAll([
+        { kind: 'reverb', mix: 7, params: { duration: 100, decay: -5, preDelay: NaN, evil: 1, toString: 2 } as Record<string, number> },
+        { kind: 'delay', mix: -1 },
+        { kind: 'chorus', mix: NaN },
+      ]);
+      const [rev, del, cho] = rack.slots();
+      expect(rev.mix).toBe(1);
+      expect(rev.params).toEqual({ duration: 8, decay: 1, preDelay: 0.02, tone: 8000 });
+      expect(del.mix).toBe(0);
+      expect(cho.mix).toBe(EFFECT_REGISTRY.chorus.defaultMix);
+      expect(Object.keys(stored()[0].params).sort()).toEqual(['decay', 'duration', 'preDelay', 'tone']);
+    });
+
+    it("kinds inconnus ou hérités d'Object ignorés", () => {
+      const rack = create();
+      rack.replaceAll([
+        { kind: 'nope' as never },
+        { kind: 'toString' as never },
+        { kind: '__proto__' as never },
+        { kind: 'constructor' as never },
+        { kind: 'delay' },
+      ]);
+      expect(rack.slots().map((s) => s.kind)).toEqual(['delay']);
+    });
+
+    it('au plus MAX_SLOTS effets (les kinds ignorés ne comptent pas)', () => {
+      const rack = create();
+      const defs = [{ kind: 'nope' as never }, ...Array.from({ length: 12 }, () => ({ kind: 'delay' as const }))];
+      rack.replaceAll(defs);
+      expect(rack.slots()).toHaveLength(MAX_SLOTS);
+    });
+
+    it('liste vide → pédalier vide', () => {
+      const rack = create();
+      rack.add('delay');
+      rack.replaceAll([]);
+      expect(rack.slots()).toEqual([]);
+      expect(stored()).toEqual([]);
+    });
+
+    it('une seule écriture localStorage', () => {
+      const rack = create();
+      rack.add('delay');
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      rack.replaceAll([{ kind: 'reverb' }, { kind: 'chorus' }, { kind: 'compressor' }]);
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(setItem).toHaveBeenCalledWith(KEY, expect.any(String));
+      expect(stored().map((s: { kind: string }) => s.kind)).toEqual(['reverb', 'chorus', 'compressor']);
+      setItem.mockRestore();
+    });
+
+    it("ne modifie pas l'objet params fourni", () => {
+      const rack = create();
+      const params = Object.freeze({ duration: 100 });
+      expect(() => rack.replaceAll([{ kind: 'reverb', params }])).not.toThrow();
+      expect(params.duration).toBe(100);
+    });
+
+    it('moteur démarré : une seule reconstruction (setEffects appelé une fois), chaîne câblée, anciennes instances libérées', async () => {
+      const rack = create();
+      rack.add('delay');
+      rack.add('compressor');
+      await start();
+      const old = rackEffects();
+      const spies = old.map((e) => vi.spyOn(e, 'dispose'));
+      const setEffects = vi.spyOn(engine, 'setEffects');
+      rack.replaceAll([{ kind: 'reverb', mix: 0.4 }, { kind: 'chorus' }, { kind: 'distortion' }]);
+      TestBed.tick();
+      TestBed.tick();
+      expect(setEffects).toHaveBeenCalledTimes(1);
+      expect(chain()[0]).toBeInstanceOf(EqualizerEffect);
+      expect(rackEffects().map((e) => e.kind)).toEqual(['reverb', 'chorus', 'distortion']);
+      expectWired(chain());
+      for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1);
+      for (const e of old) {
+        expect(node(e.input).connections).toEqual([]);
+        expect(node(e.output).connections).toEqual([]);
+      }
+      expect(rackEffects()[0].mix).toBe(0.4);
+    });
+
+    it("moteur arrêté : aucune construction, instances créées au démarrage avec les params", async () => {
+      const rack = create();
+      const setEffects = vi.spyOn(engine, 'setEffects');
+      rack.replaceAll([{ kind: 'reverb', params: { tone: 6000 } }]);
+      TestBed.tick();
+      expect(setEffects).not.toHaveBeenCalled();
+      await start();
+      expect(rackEffects().map((e) => e.kind)).toEqual(['reverb']);
+      expect(rackEffects()[0].getParam('tone')).toBe(6000);
+    });
+  });
 });

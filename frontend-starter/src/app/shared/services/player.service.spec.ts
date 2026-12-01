@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { PlayerService } from './player.service';
+import { MAX_PLAYBACK_RATE, MIN_PLAYBACK_RATE, PLAYBACK_RATE_STEP, PlayerService } from './player.service';
 import { AudioEngineService } from '../audio/audio-engine.service';
 import { Track } from '../models/track.model';
 import { installFakeAudioContext } from '../testing/fake-audio-context';
@@ -655,6 +655,240 @@ describe('PlayerService', () => {
       expect(service.currentIndex()).toBe(1);
       await flush();
       httpMock.expectNone(() => true);
+    });
+  });
+
+  describe('F10 — vitesse de lecture et hauteur', () => {
+    const KEY = 'gpc_playback';
+    type PitchDeck = HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean };
+    const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null');
+
+    /** Recrée le service après avoir écrit la valeur brute donnée dans le stockage. */
+    function recreate(raw: string | null): PlayerService {
+      TestBed.resetTestingModule();
+      if (raw === null) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, raw);
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      service = TestBed.inject(PlayerService);
+      engine = TestBed.inject(AudioEngineService);
+      httpMock = TestBed.inject(HttpTestingController);
+      return service;
+    }
+
+    beforeEach(() => localStorage.removeItem(KEY));
+    afterEach(() => {
+      vi.restoreAllMocks();
+      localStorage.removeItem(KEY);
+    });
+
+    it('constantes : [0,5 ; 1,5] au pas de 0,05', () => {
+      expect(MIN_PLAYBACK_RATE).toBe(0.5);
+      expect(MAX_PLAYBACK_RATE).toBe(1.5);
+      expect(PLAYBACK_RATE_STEP).toBe(0.05);
+    });
+
+    it('état initial : vitesse 1, hauteur conservée, rien écrit', () => {
+      recreate(null);
+      expect(service.playbackRate()).toBe(1);
+      expect(service.preservePitch()).toBe(true);
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it.each([
+      [0.85, 0.85],
+      [1.1, 1.1],
+      [0.7, 0.7],
+      [1.15, 1.15],
+      [0.87, 0.85],
+      [0.88, 0.9],
+      [1.33, 1.35],
+      [0.95, 0.95],
+      [1.45, 1.45],
+      [2, 1.5],
+      [99, 1.5],
+      [0.1, 0.5],
+      [-3, 0.5],
+      [0, 0.5],
+      [NaN, 1],
+    ])('setPlaybackRate(%s) → %s exactement', (input, expected) => {
+      service.setPlaybackRate(input);
+      expect(service.playbackRate()).toBe(expected);
+      expect(deck().playbackRate).toBe(expected);
+      expect(deck().defaultPlaybackRate).toBe(expected);
+    });
+
+    it('tous les pas de 0,5 à 1,5 sont des valeurs exactes (pas de 0.8500000000000001)', () => {
+      for (let i = 10; i <= 30; i++) {
+        service.setPlaybackRate(i * 0.05);
+        expect(service.playbackRate()).toBe(Number((i / 20).toFixed(2)));
+        expect(String(service.playbackRate()).length).toBeLessThanOrEqual(4);
+      }
+    });
+
+    it('setPreservePitch applique preservesPitch et les variantes préfixées existantes', () => {
+      const d = deck() as PitchDeck;
+      d.webkitPreservesPitch = true;
+      d.mozPreservesPitch = true;
+      service.setPreservePitch(false);
+      expect(service.preservePitch()).toBe(false);
+      expect(d.preservesPitch).toBe(false);
+      expect(d.webkitPreservesPitch).toBe(false);
+      expect(d.mozPreservesPitch).toBe(false);
+      service.setPreservePitch(true);
+      expect(d.preservesPitch).toBe(true);
+      expect(d.webkitPreservesPitch).toBe(true);
+      expect(d.mozPreservesPitch).toBe(true);
+    });
+
+    it("les variantes préfixées absentes ne sont pas créées", () => {
+      const d = deck() as PitchDeck;
+      const hadWebkit = 'webkitPreservesPitch' in d;
+      const hadMoz = 'mozPreservesPitch' in d;
+      service.setPreservePitch(false);
+      expect('webkitPreservesPitch' in d).toBe(hadWebkit);
+      expect('mozPreservesPitch' in d).toBe(hadMoz);
+    });
+
+    it('persistance : une écriture par réglage, au format { rate, preservePitch }', () => {
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      service.setPlaybackRate(0.85);
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(stored()).toEqual({ rate: 0.85, preservePitch: true });
+      service.setPreservePitch(false);
+      expect(setItem).toHaveBeenCalledTimes(2);
+      expect(stored()).toEqual({ rate: 0.85, preservePitch: false });
+    });
+
+    it('stockage indisponible : setPlaybackRate ne lève pas et applique quand même', () => {
+      const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+        throw new Error('quota');
+      });
+      expect(() => service.setPlaybackRate(1.2)).not.toThrow();
+      spy.mockRestore();
+      expect(service.playbackRate()).toBe(1.2);
+      expect(deck().playbackRate).toBe(1.2);
+    });
+
+    it('relecture : valeurs valides restaurées et appliquées à la platine', () => {
+      recreate(JSON.stringify({ rate: 0.85, preservePitch: false }));
+      expect(service.playbackRate()).toBe(0.85);
+      expect(service.preservePitch()).toBe(false);
+      expect(deck().playbackRate).toBe(0.85);
+      expect(deck().defaultPlaybackRate).toBe(0.85);
+      expect(deck().preservesPitch).toBe(false);
+    });
+
+    it.each([
+      ['JSON invalide', '{pas du json', 1, true],
+      ['null', 'null', 1, true],
+      ['nombre', '42', 1, true],
+      ['chaîne', '"x"', 1, true],
+      ['tableau', '[1, false]', 1, true],
+      ['types faux', JSON.stringify({ rate: 'fast', preservePitch: 'no' }), 1, true],
+      ['rate null', JSON.stringify({ rate: null, preservePitch: false }), 1, false],
+      ['hors bornes haut', JSON.stringify({ rate: 7, preservePitch: false }), 1.5, false],
+      ['hors bornes bas', JSON.stringify({ rate: 0.01 }), 0.5, true],
+      ['hors pas', JSON.stringify({ rate: 0.83 }), 0.85, true],
+    ])('relecture validée (%s)', (_label, raw, rate, keep) => {
+      recreate(raw);
+      expect(service.playbackRate()).toBe(rate);
+      expect(service.preservePitch()).toBe(keep);
+    });
+
+    it('réappliquée après le chargement d\'une piste (load() remet playbackRate à defaultPlaybackRate)', async () => {
+      service.setPlaybackRate(0.85);
+      service.setPreservePitch(false);
+      // Simule une platine dont le load() a remis la vitesse à 1.
+      deck().playbackRate = 1;
+      deck().preservesPitch = true;
+      await startQueue(['a', 'b']);
+      expect(deck().playbackRate).toBe(0.85);
+      expect(deck().defaultPlaybackRate).toBe(0.85);
+      expect(deck().preservesPitch).toBe(false);
+      deck().playbackRate = 1;
+      service.next();
+      await respond('b');
+      expect(deck().playbackRate).toBe(0.85);
+    });
+
+    it('defaultPlaybackRate est posé avant src (le load() implicite conserve la vitesse)', async () => {
+      service.setPlaybackRate(1.25);
+      const d = deck();
+      let rateWhenSrcSet: number | null = null;
+      const proto = Object.getPrototypeOf(d);
+      let desc: PropertyDescriptor | undefined;
+      for (let p = proto; p && !desc; p = Object.getPrototypeOf(p)) desc = Object.getOwnPropertyDescriptor(p, 'src');
+      Object.defineProperty(d, 'src', {
+        configurable: true,
+        get: () => desc!.get!.call(d),
+        set: (v: string) => {
+          rateWhenSrcSet = d.defaultPlaybackRate;
+          desc!.set!.call(d, v);
+        },
+      });
+      await startQueue(['a']);
+      expect(rateWhenSrcSet).toBe(1.25);
+    });
+
+    it('réappliquée sur la nouvelle platine après engine.close() puis ensureStarted()', async () => {
+      await startQueue(['a']);
+      service.setPlaybackRate(0.75);
+      service.setPreservePitch(false);
+      const oldDeck = deck();
+      await engine.close();
+      TestBed.tick();
+      const newDeck = deck();
+      expect(newDeck).not.toBe(oldDeck);
+      expect(newDeck.playbackRate).toBe(0.75);
+      expect(newDeck.defaultPlaybackRate).toBe(0.75);
+      expect(newDeck.preservesPitch).toBe(false);
+      await engine.ensureStarted();
+      TestBed.tick();
+      expect(deck()).toBe(newDeck);
+      expect(newDeck.playbackRate).toBe(0.75);
+      service.playTrack(t('b'));
+      await respond('b');
+      expect(newDeck.playbackRate).toBe(0.75);
+      expect(newDeck.preservesPitch).toBe(false);
+    });
+
+    it('nouvelle platine réglée même sans TestBed.tick (réglage fait après close())', async () => {
+      await engine.close();
+      service.setPlaybackRate(1.3);
+      expect(deck().playbackRate).toBe(1.3);
+    });
+
+    it('l\'effet de raccordement ne réécrit pas le stockage et ne boucle pas', async () => {
+      service.setPlaybackRate(0.9);
+      const setItem = vi.spyOn(localStorage, 'setItem');
+      await engine.ensureStarted();
+      TestBed.tick();
+      TestBed.tick();
+      expect(setItem).not.toHaveBeenCalled();
+      expect(service.playbackRate()).toBe(0.9);
+    });
+
+    it('reset() (déconnexion) ne change ni la vitesse ni la hauteur', async () => {
+      await startQueue(['a']);
+      service.setPlaybackRate(1.25);
+      service.setPreservePitch(false);
+      service.reset();
+      expect(service.playbackRate()).toBe(1.25);
+      expect(service.preservePitch()).toBe(false);
+      expect(deck().playbackRate).toBe(1.25);
+      expect(stored()).toEqual({ rate: 1.25, preservePitch: false });
+    });
+
+    it('resetPlayback → vitesse 1 et hauteur conservée, appliqués et persistés', () => {
+      service.setPlaybackRate(0.6);
+      service.setPreservePitch(false);
+      service.resetPlayback();
+      expect(service.playbackRate()).toBe(1);
+      expect(service.preservePitch()).toBe(true);
+      expect(deck().playbackRate).toBe(1);
+      expect(deck().defaultPlaybackRate).toBe(1);
+      expect(deck().preservesPitch).toBe(true);
+      expect(stored()).toEqual({ rate: 1, preservePitch: true });
     });
   });
 });

@@ -80,6 +80,21 @@ export class EqualizerService implements OnDestroy {
     this.save();
   }
 
+  /** Remplace tous les gains (bornés) ; preset correspondant s'ils égalent exactement un preset, sinon 'custom'. */
+  setGains(gains: readonly number[]): void {
+    if (gains.length !== EQ_BANDS.length) {
+      return;
+    }
+    const next = gains.map((g) => clampDb(g));
+    const match = (Object.keys(EQ_PRESETS) as EqPresetName[]).find((name) =>
+      EQ_PRESETS[name].gains.every((g, i) => g === next[i]),
+    );
+    this._gains.set(next);
+    this._preset.set(match ?? 'custom');
+    this.eq?.setGains(next);
+    this.save();
+  }
+
   /** Remet toutes les bandes à 0 dB. */
   reset(): void {
     this.applyPreset('flat');

@@ -34,6 +34,9 @@ function createPlayerDouble() {
     repeat: signal<RepeatMode>('off'),
     hasNext: signal(true),
     hasPrevious: signal(false),
+    playbackRate: signal(1),
+    preservePitch: signal(true),
+    setPlaybackRate: vi.fn(),
     previous: vi.fn(),
     next: vi.fn(),
     togglePlay: vi.fn(),
@@ -360,6 +363,56 @@ describe('PlayerBarComponent', () => {
       button('Rétablir le son')!.click();
       await render();
       expect(engine.volume()).toBeCloseTo(0.3);
+    });
+  });
+
+  describe('F10 — badge de vitesse', () => {
+    const badge = () => el.querySelector('button.rate-badge') as HTMLButtonElement | null;
+
+    beforeEach(async () => {
+      player.currentTrack.set(track);
+      await render();
+    });
+
+    it('absent à ×1', () => {
+      expect(badge()).toBeNull();
+      expect(el.textContent).not.toContain('×1');
+    });
+
+    it('« ×0,85 » affiché quand la vitesse ≠ 1, avec un aria-label explicite', async () => {
+      player.playbackRate.set(0.85);
+      await render();
+      expect(badge()).not.toBeNull();
+      expect(badge()!.textContent!.trim()).toBe('×0,85');
+      expect(badge()!.getAttribute('aria-label')).toBe('Vitesse ×0,85 — revenir à la vitesse normale');
+      expect(badge()!.type).toBe('button');
+    });
+
+    it('clic → setPlaybackRate(1)', async () => {
+      player.playbackRate.set(1.25);
+      await render();
+      badge()!.click();
+      expect(player.setPlaybackRate).toHaveBeenCalledTimes(1);
+      expect(player.setPlaybackRate).toHaveBeenCalledWith(1);
+    });
+
+    it('disparaît quand la vitesse revient à 1 et suit les changements', async () => {
+      player.playbackRate.set(1.5);
+      await render();
+      expect(badge()!.textContent!.trim()).toBe('×1,5');
+      player.playbackRate.set(0.5);
+      await render();
+      expect(badge()!.textContent!.trim()).toBe('×0,5');
+      player.playbackRate.set(1);
+      await render();
+      expect(badge()).toBeNull();
+    });
+
+    it('aucun badge sans piste courante', async () => {
+      player.playbackRate.set(0.85);
+      player.currentTrack.set(null);
+      await render();
+      expect(badge()).toBeNull();
     });
   });
 });

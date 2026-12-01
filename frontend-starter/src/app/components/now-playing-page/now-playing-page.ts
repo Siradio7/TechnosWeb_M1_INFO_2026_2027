@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { formatRate } from '../../shared/audio/format-rate';
 import { PlayerService } from '../../shared/services/player.service';
 import { EqualizerService } from '../../shared/audio/equalizer.service';
 import { EffectsRackService } from '../../shared/audio/effects-rack.service';
@@ -52,6 +53,8 @@ export class NowPlayingPageComponent {
   /** Étiquettes des effets actifs (preset d'égaliseur puis slots actifs). */
   readonly fxTags = computed(() => {
     const tags: string[] = [];
+    const rate = this.player.playbackRate();
+    if (rate !== 1) tags.push(`Vitesse ${formatRate(rate)}`);
     if (this.equalizer.enabled() && this.equalizer.gains().some((g) => g !== 0)) {
       const p = this.equalizer.preset();
       tags.push(`EQ ${p === 'custom' ? 'Personnalisé' : EQ_PRESETS[p].label}`);
