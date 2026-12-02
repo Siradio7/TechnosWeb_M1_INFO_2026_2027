@@ -80,6 +80,26 @@ export class PlayHistoryService {
     return this.persist();
   }
 
+  /** Vide l'historique de l'utilisateur courant et persiste. */
+  clear(): Promise<void> {
+    const ownerId = this.ownerId;
+    if (!ownerId) return Promise.resolve();
+    const token = this.loadToken;
+    this._tracks.set([]);
+    // Écrit l'historique vide même si le chargement n'est pas terminé (il ne doit pas réapparaître ensuite),
+    // et laisse remonter l'erreur d'écriture à l'appelant (pas de faux succès).
+    const write = this.queue
+      .catch(() => undefined)
+      .then(async () => {
+        if (token !== this.loadToken) return;
+        this._tracks.set([]);
+        this.loadedToken = token;
+        await this.store.put(STORE, { id: historyId(ownerId), ownerId, tracks: [] } satisfies PlayHistoryRecord);
+      });
+    this.queue = write.catch((e: unknown) => console.error('[PlayHistory] Effacement impossible', e));
+    return write;
+  }
+
   private persist(): Promise<void> {
     const ownerId = this.ownerId as string;
     const token = this.loadToken;

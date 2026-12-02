@@ -4,7 +4,7 @@ export type IconName =
   | 'play' | 'pause' | 'previous' | 'next' | 'shuffle' | 'repeat' | 'repeat-one'
   | 'volume' | 'volume-mute' | 'plus' | 'more' | 'close' | 'search' | 'trash'
   | 'queue-add' | 'chevron-down' | 'chevron-up' | 'upload' | 'wave' | 'grip'
-  | 'arrow-up' | 'arrow-down' | 'keyboard';
+  | 'arrow-up' | 'arrow-down' | 'keyboard' | 'edit';
 
 /** Tracés SVG (viewBox 24×24) ; `filled` indique une icône pleine. */
 export const ICON_PATHS: Record<IconName, { d: string; filled?: boolean }> = {
@@ -36,4 +36,5 @@ export const ICON_PATHS: Record<IconName, { d: string; filled?: boolean }> = {
   'arrow-up': { d: 'M12 19V5M5 12l7-7 7 7' },
   'arrow-down': { d: 'M12 5v14M19 12l-7 7-7-7' },
   keyboard: { d: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10' },
+  edit: { d: 'M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4' },
 };

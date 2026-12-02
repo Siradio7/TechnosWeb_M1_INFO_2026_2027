@@ -813,3 +813,40 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - l'interrupteur coupe les effets, et la barre de lecture affiche alors « FX off » ;
   - après l'application de l'ambiance « Slowed + Reverb », Annuler retire la pédale d'un coup et annonce « Annulé : application de réglages » ;
   - l'URL suit l'onglet choisi (`?onglet=pedalier`).
+
+## Page « Mon profil » v2
+
+* **Demande :** « améliore la partie mon profil ». L'API ne permet de modifier que le nom (`PUT /api/users/me`) : tout le reste repose sur des données locales, sans toucher au backend.
+* **Modifications apportées :**
+  - `components/profile-page/` (réécrite) :
+    - une carte d'identité en verre, avec un avatar à initiales, un dégradé tiré de l'identifiant et un anneau lumineux ;
+    - « Membre depuis le 14 septembre 2026 » suivi de l'ancienneté (« depuis 2 mois ») ;
+    - l'édition du nom en place (2 à 50 caractères, Entrée/Échap, focus rendu au crayon) ;
+    - des tuiles de statistiques à compteur animé (morceaux, espace utilisé, playlists, presets) ;
+    - « Écoutés récemment » et « Mon son » (effets actifs, égaliseur, lien vers le Studio) ;
+    - des préférences : « Réduire les animations » et le fondu enchaîné par défaut ;
+    - l'export JSON des données, sans jeton ;
+    - une zone sensible (effacement des données locales avec un `<dialog>` natif, déconnexion).
+  - `shared/profile/profile-format.ts` : fonctions pures pour les initiales, l'avatar, les dates, l'ancienneté, la validation du nom, les tailles et l'export.
+  - `shared/profile/profile-preferences.service.ts` : la préférence « Réduire les animations » pose la classe `reduce-motion` sur `<html>`. `styles.css` reprend les règles de `prefers-reduced-motion` pour cette classe.
+  - `play-history.service.ts` et `track-duration.service.ts` : ajout de `clear()`.
+* **Défauts trouvés par le sous-agent de test (16), puis corrigés :**
+  - Une réponse de `PUT` ou de `GET /api/users/me` arrivée après une déconnexion réécrivait l'utilisateur dans localStorage (risque sur un appareil partagé), et provoquait une exception sur la vue détruite.
+    - Les requêtes de la page sont maintenant annulées à sa destruction (`takeUntilDestroyed`).
+    - `AuthService` ignore aussi toute réponse de profil si la session a changé entre l'envoi et la réponse.
+  - Les initiales blanches avaient un contraste trop faible sur certaines teintes (jusqu'à 1,42:1). Les teintes sont assombries pour garantir au moins 3:1.
+  - L'effacement des données locales affichait un succès même quand l'écriture IndexedDB échouait. Un effacement fait pendant le chargement de l'historique était aussi perdu.
+  - La préférence « Réduire les animations » n'était pas suivie partout : fond ambiant, MilkDrop, visualiseur, vu-mètres, et 7 règles CSS de composants (maintenant reprises avec `:host-context(html.reduce-motion)`).
+  - Mineurs :
+    - titre vide si le nom est vide ;
+    - « 2.5 s » au lieu de « 2,5 s » ;
+    - « 1 mars » au lieu de « 1er mars » ;
+    - initiales mal formées pour les noms en NFD, les emoji composés, la ponctuation ou « ß » ;
+    - un compteur qui démarrait après la destruction de la page.
+* **Corrigé aussi après la vérification dans le navigateur :** la valeur « 14,2 Mo » passait sur deux lignes dans sa tuile.
+* **Limite connue :** le backend plafonne `limit` à 20, donc l'espace utilisé ne porte que sur les 20 derniers morceaux. La tuile l'indique (« sur les N derniers »).
+* **Vérifications :** 98 tests ajoutés par le sous-agent de test, 2 tests sur les réponses tardives d'`AuthService` et ceux de l'implémentation. Frontend : 2318 tests sur 2318 réussis, et `ng build` réussit.
+  Vérifié dans le navigateur :
+  - l'avatar, la date et l'ancienneté s'affichent correctement ;
+  - les statistiques correspondent à l'API (2 morceaux, 14,2 Mo) ;
+  - l'interrupteur « Réduire les animations » pose et retire bien la classe sur `<html>`.

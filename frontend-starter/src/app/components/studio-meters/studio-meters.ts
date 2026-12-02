@@ -1,3 +1,4 @@
+import { ProfilePreferencesService } from '../../shared/profile/profile-preferences.service';
 import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -51,8 +52,11 @@ export class StudioMetersComponent {
   private raf: number | null = null;
   private last = 0;
   private lastAria = 0;
-  private readonly reducedMotion =
-    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly prefs = inject(ProfilePreferencesService);
+  /** Préférence locale « Réduire les animations » ou réglage système. */
+  private get reducedMotion(): boolean {
+    return this.prefs.prefersReducedMotion();
+  }
 
   constructor() {
     const onVisibility = () => this.visible.set(this.document.visibilityState !== 'hidden');

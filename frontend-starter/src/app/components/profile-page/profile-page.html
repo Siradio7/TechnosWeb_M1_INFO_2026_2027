@@ -1,36 +1,191 @@
-<section class="card">
-  <h1>Mon profil</h1>
+<div class="profile" [class.mobile]="breakpoint.isMobile()">
+  <p class="sr-only" aria-live="polite" role="status">{{ status() }}</p>
 
-  @if (auth.currentUser(); as user) {
-    <p>
-      <b>{{ user.name }}</b><br />
-      {{ user.email }}<br />
-      <small>Membre depuis le {{ user.createdAt.slice(0, 10) }}</small>
-    </p>
+  <!-- 1. Carte d'identité -->
+  <section class="identity glass reveal" aria-labelledby="profile-title">
+    <div class="halo" aria-hidden="true"></div>
+    <div class="avatar-ring" aria-hidden="true">
+      <div class="avatar" data-testid="avatar" [style.background]="avatarBg()">{{ initials() }}</div>
+    </div>
 
-    <form [formGroup]="form" (ngSubmit)="save()">
-      <label>
-        Modifier mon nom
-        <input formControlName="name" placeholder="Votre nom" />
-      </label>
-      @if (form.controls.name.touched && form.controls.name.invalid) {
-        <small class="error">Le nom doit comporter au moins 2 caractères.</small>
+    <div class="identity-body">
+      <p class="eyebrow">Mon profil</p>
+      @if (editing()) {
+        <h1 id="profile-title" class="sr-only">Mon profil</h1>
+        <div class="name-edit">
+          <label class="sr-only" for="profile-name">Nouveau nom</label>
+          <input
+            #nameInput
+            id="profile-name"
+            class="name-input"
+            [formControl]="nameControl"
+            [attr.maxlength]="nameMax + 10"
+            autocomplete="name"
+            [attr.aria-invalid]="nameError() ? 'true' : null"
+            [attr.aria-describedby]="nameError() ? 'name-error' : null"
+            [readOnly]="saving()"
+            (keydown)="onNameKeydown($event)"
+          />
+          <div class="name-actions">
+            <button type="button" class="btn-primary" (click)="saveName()" [disabled]="saving()" [attr.aria-busy]="saving()">
+              {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+            </button>
+            <button type="button" class="btn-secondary" (click)="cancelEdit()" [disabled]="saving()">Annuler</button>
+          </div>
+        </div>
+        @if (nameError()) {
+          <p id="name-error" class="error" role="alert">{{ nameError() }}</p>
+        }
+      } @else {
+        <div class="name-row">
+          <h1 id="profile-title" class="name">{{ user()?.name?.trim() || 'Mon profil' }}</h1>
+          @if (user()) {
+            <button #editButton type="button" class="round" (click)="startEdit()" aria-label="Modifier mon nom" title="Modifier mon nom">
+              <app-icon name="edit" [size]="18" />
+            </button>
+          }
+        </div>
       }
+      @if (user(); as u) {
+        <p class="email">{{ u.email }}</p>
+        <p class="since">
+          Membre depuis le <time [attr.datetime]="u.createdAt">{{ memberSince() }}</time>
+          @if (seniority()) { <span class="pill">{{ seniority() }}</span> }
+        </p>
+      } @else if (loading()) {
+        <p class="muted" aria-live="polite">Chargement du profil…</p>
+      }
+      @if (error()) {
+        <p class="error" role="alert">
+          {{ error() }}
+          <button type="button" class="btn-ghost" (click)="load()" [disabled]="loading()">Réessayer</button>
+        </p>
+      }
+    </div>
+  </section>
 
-      <div class="row">
-        <button type="submit" [disabled]="form.invalid || loading()">Enregistrer</button>
-        <button type="button" (click)="load()" [disabled]="loading()">Rafraîchir</button>
+  <!-- 3. Statistiques -->
+  <section class="block reveal" aria-labelledby="stats-title">
+    <h2 id="stats-title">Statistiques</h2>
+    <ul class="tiles">
+      @for (t of tiles(); track t.key) {
+        <li class="tile glass" [attr.data-stat]="t.key">
+          <span class="tile-value">{{ t.value }}</span>
+          <span class="tile-label">{{ t.label }}</span>
+          @if (t.hint) { <span class="tile-hint">{{ t.hint }}</span> }
+        </li>
+      }
+    </ul>
+    @if (statsError()) {
+      <p class="muted" role="status">Statistiques de la bibliothèque indisponibles.</p>
+    }
+  </section>
+
+  <!-- 4. Écoutés récemment -->
+  @if (history.tracks().length > 0) {
+    <section class="block reveal" aria-labelledby="recent-title">
+      <h2 id="recent-title">Écoutés récemment</h2>
+      <ul class="recent">
+        @for (t of history.tracks(); track t.id) {
+          <li>
+            <button type="button" class="recent-card" (click)="play(t)" [attr.aria-label]="'Lire ' + t.title">
+              <app-cover [seed]="t.id" [size]="breakpoint.isMobile() ? 72 : 96" [playing]="player.currentTrack()?.id === t.id" />
+              <span class="recent-title">{{ t.title }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <div class="columns">
+    <!-- 5. Mon son -->
+    <section class="block glass panel reveal" aria-labelledby="sound-title">
+      <h2 id="sound-title">Mon son</h2>
+      @if (effects.bypassed()) {
+        <p class="muted">Effets contournés (chaîne désactivée dans le Studio).</p>
+      } @else if (effects.tags().length > 0) {
+        <ul class="tags" aria-label="Effets actifs">
+          @for (tag of effects.tags(); track tag) {
+            <li class="tag">{{ tag }}</li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Aucun effet actif.</p>
+      }
+      <p class="eq">Égaliseur : <strong>{{ eqLabel() }}</strong></p>
+      <a routerLink="/effects" class="btn-secondary link-btn">
+        <app-icon name="studio" [size]="18" /> Ouvrir le Studio
+      </a>
+    </section>
+
+    <!-- 6. Préférences -->
+    <section class="block glass panel reveal" aria-labelledby="prefs-title">
+      <h2 id="prefs-title">Préférences</h2>
+      <button
+        type="button"
+        role="switch"
+        class="switch"
+        data-testid="reduce-motion"
+        [attr.aria-checked]="prefs.reduceMotion()"
+        [class.on]="prefs.reduceMotion()"
+        (click)="toggleReduceMotion()"
+      >
+        <span class="switch-text">Réduire les animations</span>
+        <span class="switch-track" aria-hidden="true"><span class="thumb"></span></span>
+      </button>
+      <label class="range">
+        <span class="range-head">
+          <span>Fondu enchaîné par défaut</span>
+          <output>{{ player.crossfade() === 0 ? 'Désactivé' : formatSeconds(player.crossfade()) + ' s' }}</output>
+        </span>
+        <input
+          type="range"
+          min="0"
+          [max]="crossfadeMax"
+          [step]="crossfadeStep"
+          [value]="player.crossfade()"
+          (input)="onCrossfade($event)"
+          [attr.aria-valuetext]="player.crossfade() === 0 ? 'Désactivé' : formatSeconds(player.crossfade()) + ' secondes'"
+        />
+      </label>
+    </section>
+  </div>
+
+  <!-- 7. Mes données -->
+  <section class="block glass panel reveal" aria-labelledby="data-title">
+    <h2 id="data-title">Mes données</h2>
+    <p class="muted">Téléchargez un fichier JSON avec votre profil, vos playlists, vos réglages, votre historique et vos préférences. Votre jeton de connexion n'y figure jamais.</p>
+    <button type="button" class="btn-primary" (click)="downloadExport()" [disabled]="!user()">Exporter mes données</button>
+  </section>
+
+  <!-- 8. Zone sensible -->
+  <section class="block danger glass panel reveal" aria-labelledby="danger-title">
+    <h2 id="danger-title">Zone sensible</h2>
+    <div class="danger-row">
+      <div>
+        <p class="danger-label">Effacer les données locales</p>
+        <p class="muted">Historique d'écoute, préférences et cache des durées de cet appareil.</p>
       </div>
-    </form>
-  }
+      <button type="button" class="btn-secondary danger-btn" (click)="openClearDialog()">Effacer les données locales</button>
+    </div>
+    <div class="danger-row">
+      <div>
+        <p class="danger-label">Se déconnecter</p>
+        <p class="muted">Ferme la session sur cet appareil.</p>
+      </div>
+      <button type="button" class="btn-secondary logout" (click)="logout()">
+        <app-icon name="logout" [size]="18" /> Se déconnecter
+      </button>
+    </div>
+  </section>
 
-  @if (success()) {
-    <p class="success-message" role="status">{{ success() }}</p>
-  }
-  @if (error()) {
-    <p class="error">{{ error() }}</p>
-  }
-
-  <button type="button" class="btn-secondary logout" (click)="logout()">Se déconnecter</button>
-</section>
-
+  <dialog #clearDialog class="confirm glass" aria-labelledby="clear-title" aria-describedby="clear-desc">
+    <h2 id="clear-title">Effacer les données locales ?</h2>
+    <p id="clear-desc">L'historique d'écoute, les préférences et le cache des durées seront supprimés de cet appareil. Vos morceaux, playlists et réglages ne sont pas touchés.</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn-secondary" (click)="closeClearDialog()" autofocus>Annuler</button>
+      <button type="button" class="btn-primary danger-confirm" (click)="clearLocalData()">Effacer</button>
+    </div>
+  </dialog>
+</div>

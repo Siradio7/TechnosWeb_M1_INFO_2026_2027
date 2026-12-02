@@ -186,3 +186,7 @@
 .import-item[data-status='uploading'] .import-status { color: var(--color-accent); }
 .import-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface-hover); overflow: hidden; }
 .import-bar span { display: block; height: 100%; background: var(--gradient-accent); transition: width 0.2s ease; }
+/* Préférence « Réduire les animations » de l'application (classe sur <html>). */
+:host-context(html.reduce-motion) .eq i:nth-child(odd) { transform: scaleY(0.55); }
+:host-context(html.reduce-motion) .eq i:nth-child(even) { transform: scaleY(0.9); }
+:host-context(html.reduce-motion) .recent-card:hover { transform: none; }

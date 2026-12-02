@@ -18,6 +18,7 @@ import { TabBarComponent } from '../tab-bar/tab-bar';
 import { MiniPlayerComponent } from '../mini-player/mini-player';
 import { BreakpointService } from '../../shared/services/breakpoint.service';
 import { SessionService } from '../../shared/services/session.service';
+import { ProfilePreferencesService } from '../../shared/profile/profile-preferences.service';
 import { APP_NAME } from '../../shared/app-config';
 
 /**
@@ -49,6 +50,8 @@ export class AppComponent {
   private readonly effectsRack = inject(EffectsRackService);
   /** Instancié au démarrage pour l'application automatique des réglages liés à un morceau. */
   private readonly userPresets = inject(UserPresetService);
+  /** Applique dès le démarrage la préférence « Réduire les animations ». */
+  private readonly profilePrefs = inject(ProfilePreferencesService);
 
   /** Vrai sous 1100 px : le panneau d'effets devient une surcouche qui rend le reste de la page inerte. */
   readonly narrow = signal(false);

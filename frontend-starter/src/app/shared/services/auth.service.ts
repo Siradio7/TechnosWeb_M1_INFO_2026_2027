@@ -43,16 +43,18 @@ export class AuthService {
 
   /** Récupère le profil frais depuis /api/users/me et synchronise l'état réactif. */
   profile() {
+    const token = this.token();
     return this.http
       .get<User>('/api/users/me')
-      .pipe(tap((user) => this.saveUser(user)));
+      .pipe(tap((user) => this.saveUserIfSameSession(user, token)));
   }
 
   /** Met à jour le nom de l'utilisateur via PUT /api/users/me. */
   update(name: string) {
+    const token = this.token();
     return this.http
       .put<User>('/api/users/me', { name })
-      .pipe(tap((user) => this.saveUser(user)));
+      .pipe(tap((user) => this.saveUserIfSameSession(user, token)));
   }
 
   /** Déconnexion : vide le localStorage et réinitialise les Signals. */
@@ -69,6 +71,15 @@ export class AuthService {
     localStorage.setItem(AuthService.TOKEN_KEY, response.token);
     this.token.set(response.token);
     this.saveUser(response.user);
+  }
+
+  /** Réponse tardive après une déconnexion (ou un changement de compte) : ignorée, sans ressusciter l'utilisateur. */
+  private saveUserIfSameSession(user: User, token: string | null): void {
+    if (this.token() !== token) {
+      console.warn('[AuthService] Réponse de profil ignorée : la session a changé');
+      return;
+    }
+    this.saveUser(user);
   }
 
   /** Met à jour le Signal currentUser et le localStorage. */

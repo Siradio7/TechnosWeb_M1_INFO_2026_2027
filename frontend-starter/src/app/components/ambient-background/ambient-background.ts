@@ -1,3 +1,4 @@
+import { ProfilePreferencesService } from '../../shared/profile/profile-preferences.service';
 import { Component, DestroyRef, ElementRef, effect, inject, signal } from '@angular/core';
 import { AudioEngineService } from '../../shared/audio/audio-engine.service';
 import { PlayerService } from '../../shared/services/player.service';
@@ -26,6 +27,7 @@ export class AmbientBackgroundComponent {
   private lastFrame = 0;
   private bands: AudioBands = { bass: 0, mid: 0, treb: 0 };
   private buffer: Uint8Array<ArrayBuffer> | null = null;
+  private readonly prefs = inject(ProfilePreferencesService);
   private readonly motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   private readonly reducedMotion = signal(this.motionQuery?.matches ?? false);
 
@@ -38,7 +40,7 @@ export class AmbientBackgroundComponent {
       this.engine.state();
       this.engine.generation();
       const hasAnalyser = !!this.engine.analyser;
-      if (playing && hasAnalyser && !this.reducedMotion() && typeof requestAnimationFrame === 'function') {
+      if (playing && hasAnalyser && !this.reducedMotion() && !this.prefs.reduceMotion() && typeof requestAnimationFrame === 'function') {
         this.start();
       } else {
         this.stop();

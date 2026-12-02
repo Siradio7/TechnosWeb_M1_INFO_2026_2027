@@ -1,3 +1,4 @@
+import { ProfilePreferencesService } from '../../shared/profile/profile-preferences.service';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -64,6 +65,7 @@ export class MilkdropComponent implements AfterViewInit {
   readonly supported = signal(true);
   /** Mouvement réduit demandé par l'utilisateur. */
   readonly reducedMotion = signal(false);
+  private readonly prefs = inject(ProfilePreferencesService);
   /** Plein écran actif. */
   readonly isFullscreen = signal(false);
   /** Nom affiché brièvement lors d'un changement. */
@@ -286,7 +288,7 @@ export class MilkdropComponent implements AfterViewInit {
     const dt = Math.max(0, now - this.lastFrame);
     this.lastFrame = now;
     this.bands = smoothBands(this.bands, computeBands(this.freqData, analyser.context.sampleRate));
-    const reduced = this.reducedMotion();
+    const reduced = this.reducedMotion() || this.prefs.reduceMotion();
     const isBeat = this.beat.update(this.bands.bass, now);
     this.beatPulse *= Math.exp(-dt / PULSE_DECAY_MS);
     if (isBeat) this.beatPulse = 1;

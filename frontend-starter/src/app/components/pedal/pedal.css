@@ -47,3 +47,5 @@
 }
 
 .note { margin: 0; font-size: 12px; font-style: italic; color: var(--color-text-muted); }
+/* Préférence « Réduire les animations » de l'application (classe sur <html>). */
+:host-context(html.reduce-motion) .pedal:hover { transform: none; }

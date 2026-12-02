@@ -34,7 +34,7 @@ describe('StudioHistoryService — UX4 (adverse)', () => {
     localStorage.clear();
     restore = installFakeAudioContext();
     vi.spyOn(console, 'debug').mockImplementation(() => undefined);
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient()] });
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient()] });
     history = TestBed.inject(StudioHistoryService);
     rack = TestBed.inject(EffectsRackService);
     eq = TestBed.inject(EqualizerService);

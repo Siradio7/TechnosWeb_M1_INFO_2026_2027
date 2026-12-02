@@ -53,4 +53,14 @@ export class TrackDurationService {
       // Stockage plein ou indisponible : le cache reste en mémoire.
     }
   }
+
+  /** Oublie toutes les durées mises en cache. */
+  clear(): void {
+    this._durations.set({});
+    try {
+      localStorage.removeItem(DURATIONS_KEY);
+    } catch {
+      // Stockage indisponible : on ignore.
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import { ProfilePreferencesService } from '../../shared/profile/profile-preferences.service';
 import {
   AfterViewInit,
   Component,
@@ -70,6 +71,7 @@ export class VisualizerComponent implements AfterViewInit {
   private timeData = new Uint8Array(0);
   private resizeObserver: ResizeObserver | null = null;
   private viewReady = false;
+  private readonly prefs = inject(ProfilePreferencesService);
   private readonly reducedMotion =
     typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -150,7 +152,7 @@ export class VisualizerComponent implements AfterViewInit {
     }
     if (this.timeData.length !== analyser.fftSize) this.timeData = new Uint8Array(analyser.fftSize);
     analyser.getByteTimeDomainData(this.timeData);
-    const reduced = this.reducedMotion?.matches === true;
+    const reduced = this.reducedMotion?.matches === true || this.prefs.reduceMotion();
     const meterInterval = reduced ? REDUCED_MOTION_INTERVAL_MS : METER_INTERVAL_MS;
     if (now - this.lastMeter >= meterInterval) {
       this.lastMeter = now;

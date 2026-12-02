@@ -183,6 +183,11 @@ audio { width: 100%; }
   button:hover:not(:disabled), .btn-primary:hover:not(:disabled) { transform: none; }
 }
 
+/* Préférence « Réduire les animations » (page profil) : même effet que prefers-reduced-motion. */
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+html.reduce-motion::view-transition-old(root), html.reduce-motion::view-transition-new(root) { animation: none !important; }
+html.reduce-motion button:hover:not(:disabled), html.reduce-motion .btn-primary:hover:not(:disabled) { transform: none; }
+
 /* Message de confirmation (couleur de succès du thème, contraste AA). */
 .success-message { color: var(--color-success); font-weight: 600; }
 
