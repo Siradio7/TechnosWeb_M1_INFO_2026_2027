@@ -58,7 +58,7 @@ describe('MiniPlayerComponent (UX2)', () => {
       providers: [
         provideRouter(['tracks', 'now-playing', 'now-playing/x'].map((path) => ({ path, component: DummyPageComponent }))),
         { provide: PlayerService, useValue: player },
-        { provide: ActiveEffectsService, useValue: { tags, count: computed(() => tags().length) } },
+        { provide: ActiveEffectsService, useValue: { tags, count: computed(() => tags().length), bypassed: computed(() => false) } },
       ],
     });
     router = TestBed.inject(Router);

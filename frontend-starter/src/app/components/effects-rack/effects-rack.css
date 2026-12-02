@@ -1,5 +1,8 @@
 :host { display: block; }
-.rack { padding: var(--space-5); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.rack {
+  padding: var(--space-5); background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-xl);
+  backdrop-filter: blur(var(--glass-blur));
+}
 .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .head h2 { margin: 0 0 var(--space-1); font-size: 20px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -8,9 +11,28 @@
 .limit { margin: var(--space-3) 0; font-variant-numeric: tabular-nums; }
 .empty { color: var(--color-text-muted); }
 
+.cable { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
+.end {
+  flex: none; padding: var(--space-1) var(--space-3); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--color-text-muted); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+}
+.wire { flex: 1; min-width: 24px; height: 12px; overflow: visible; }
+.wire path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.wire .base { stroke: var(--color-border); stroke-width: 4; }
+.wire .flow { stroke: var(--color-accent); stroke-width: 2.5; stroke-dasharray: 6 18; opacity: 0.35; }
+.cable.flowing .wire .base { stroke: rgba(245, 165, 36, 0.25); }
+.cable.flowing .wire .flow { opacity: 1; filter: drop-shadow(0 0 4px var(--color-accent)); animation: flow 0.8s linear infinite; }
+.cable.off .wire .flow { opacity: 0; }
+.cable.off .node { opacity: 0.4; }
+.node { flex: none; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--color-off); }
+.node.on { background: var(--color-accent); box-shadow: 0 0 8px var(--color-accent); }
+.cable .node + .node { margin-left: var(--space-4); }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+
 .list {
   list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-3);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-4);
+  perspective: 800px;
 }
 .list:empty { display: none; }
 .item { min-width: 0; }
@@ -28,8 +50,10 @@
 
 @media (max-width: 720px) {
   .rack { padding: var(--space-4); }
-  .list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+.list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cdk-drop-list-dragging .item:not(.cdk-drag-placeholder) { transition: none; }
+  .cable.flowing .wire .flow { animation: none; }
 }

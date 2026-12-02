@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { AudioEngineService } from './audio-engine.service';
+import { AudioEngineService, BYPASS_FADE_S } from './audio-engine.service';
 import { AudioEffect } from './effects/effect';
 import {
   FakeAnalyserNode,
@@ -104,8 +104,10 @@ describe('AudioEngineService', () => {
       expect(gA).not.toBe(gB);
       expect(srcA.connections).toEqual([gA]);
       expect(srcB.connections).toEqual([gB]);
-      expect(gA.connections).toEqual([engine.inputBus]);
-      expect(gB.connections).toEqual([engine.inputBus]);
+      // Seconde connexion : prise du vu-mètre d'entrée (UX4).
+      expect(gA.connections[0]).toBe(engine.inputBus);
+      expect(gB.connections[0]).toBe(engine.inputBus);
+      expect(gA.connections).toHaveLength(2);
     });
 
     it('deckGainA = 1, deckGainB = 0, fftSize = 2048, volume appliqué', async () => {
@@ -121,7 +123,7 @@ describe('AudioEngineService', () => {
       const ctx = ctxOf();
       expect(node(engine.inputBus).connections).toEqual([engine.masterGain]);
       expect(node(engine.masterGain).connections).toEqual([engine.analyser]);
-      expect(node(engine.analyser).connections).toEqual([ctx.destination]);
+      expect(node(engine.analyser).connections[0]).toBe(ctx.destination);
       expect(ctx.destination).toBeInstanceOf(FakeAudioNode);
     });
 
@@ -263,7 +265,7 @@ describe('AudioEngineService', () => {
 
     it('la destination finale reste ctx.destination après recâblage', () => {
       engine.setEffects([fakeEffect(ctxOf(), 'e1')]);
-      expect(node(engine.analyser).connections).toEqual([ctxOf().destination]);
+      expect(node(engine.analyser).connections[0]).toBe(ctxOf().destination);
     });
   });
 
@@ -367,6 +369,57 @@ describe('AudioEngineService', () => {
       );
       // En Web Audio réelle, inputBus.connect(e1.input) lèverait InvalidAccessError.
       expect(foreign.length).toBe(0);
+    });
+  });
+
+  describe('UX4 — contournement global et vu-mètres', () => {
+    it('contourné : inputBus → masterGain, effets conservés ; rétabli : chaîne restaurée', async () => {
+      vi.useFakeTimers();
+      try {
+        await engine.ensureStarted();
+        const e1 = fakeEffect(ctxOf(), 'e1');
+        const e2 = fakeEffect(ctxOf(), 'e2');
+        engine.setEffects([e1, e2]);
+        engine.setBypassed(true);
+        expect(engine.bypassed()).toBe(true);
+        const bus = node<FakeGainNode>(engine.inputBus);
+        // Fondu de sortie programmé avant le recâblage.
+        expect(bus.gain.calls.at(-1)).toEqual({ method: 'linearRampToValueAtTime', args: [0, BYPASS_FADE_S] });
+        vi.advanceTimersByTime(50);
+        expect(bus.connections).toEqual([engine.masterGain]);
+        expect(e2.output.connections).toEqual([]);
+        expect(e1.disposed).toBe(false);
+        expect(engine.effects()).toEqual([e1, e2]);
+        expect(bus.gain.value).toBe(1);
+        // Un changement de chaîne pendant le contournement reste contourné.
+        engine.setEffects([e2]);
+        expect(bus.connections).toEqual([engine.masterGain]);
+        engine.setBypassed(false);
+        vi.advanceTimersByTime(50);
+        expect(bus.connections).toEqual([e2.input]);
+        expect(e2.output.connections).toEqual([engine.masterGain]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('toggleBypassed() sans contexte : seul le signal change', () => {
+      engine.toggleBypassed();
+      expect(engine.bypassed()).toBe(true);
+      engine.toggleBypassed();
+      expect(engine.bypassed()).toBe(false);
+    });
+
+    it("expose des analyseurs d'entrée et de sortie gauche/droite", async () => {
+      expect(engine.meters).toBeNull();
+      await engine.ensureStarted();
+      const m = engine.meters!;
+      for (const a of [m.inputL, m.inputR, m.outputL, m.outputR]) {
+        expect(a).toBeInstanceOf(FakeAnalyserNode);
+      }
+      expect(new Set([m.inputL, m.inputR, m.outputL, m.outputR]).size).toBe(4);
+      await engine.close();
+      expect(engine.meters).toBeNull();
     });
   });
 });

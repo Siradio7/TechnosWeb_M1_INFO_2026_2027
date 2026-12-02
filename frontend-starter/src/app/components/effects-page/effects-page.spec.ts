@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { EffectsPageComponent } from './effects-page';
+import { EffectsPageComponent, STUDIO_TAB_KEY } from './effects-page';
+import { AudioEngineService } from '../../shared/audio/audio-engine.service';
+import { Router } from '@angular/router';
 import { installFakeAudioContext } from '../../shared/testing/fake-audio-context';
 import { routes } from '../../routes';
 import { authGuard } from '../../shared/guards/auth.guard';
@@ -174,6 +176,116 @@ describe('EffectsPageComponent', () => {
       const presets = (fixture.nativeElement as HTMLElement).querySelector('app-user-presets')!;
       expect(presets.textContent).not.toContain("n'est pas disponible");
       expect((presets.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(false);
+    });
+  });
+
+  describe('UX4 — onglets', () => {
+    const tabs = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const render = async () => {
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture;
+    };
+
+    it('tablist ARIA : 4 onglets reliés à leurs panneaux, roving tabindex, premier onglet par défaut', async () => {
+      const fixture = await render();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(tabs(el).map((t) => t.textContent!.trim().split(/\s+/)[0])).toEqual(['Ambiances', 'Égaliseur', 'Pédalier', 'Mes']);
+      for (const t of tabs(el)) {
+        const panel = el.querySelector(`#${t.getAttribute('aria-controls')}`)!;
+        expect(panel.getAttribute('role')).toBe('tabpanel');
+        expect(panel.getAttribute('aria-labelledby')).toBe(t.id);
+      }
+      expect(tabs(el).map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false']);
+      expect(tabs(el).map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
+      expect((el.querySelector('#studio-panel-egaliseur') as HTMLElement).hidden).toBe(true);
+    });
+
+    it('flèches (en boucle), Début et Fin déplacent sélection et focus ; onglet mémorisé', async () => {
+      const fixture = await render();
+      const el: HTMLElement = fixture.nativeElement;
+      const list = el.querySelector('[role="tablist"]')!;
+      const press = async (key: string) => {
+        list.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      await press('ArrowLeft');
+      expect(tabs(el)[3].getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(tabs(el)[3]);
+      expect(localStorage.getItem(STUDIO_TAB_KEY)).toBe('reglages');
+      await press('ArrowRight');
+      expect(tabs(el)[0].getAttribute('aria-selected')).toBe('true');
+      await press('End');
+      expect(tabs(el)[3].tabIndex).toBe(0);
+      await press('Home');
+      await press('ArrowRight');
+      expect(tabs(el)[1].getAttribute('aria-selected')).toBe('true');
+      expect((el.querySelector('#studio-panel-egaliseur') as HTMLElement).hidden).toBe(false);
+    });
+
+    it("restaure l'onglet mémorisé ; ?onglet= prime, valeur inconnue → premier onglet", async () => {
+      localStorage.setItem(STUDIO_TAB_KEY, 'pedalier');
+      let el: HTMLElement = (await render()).nativeElement;
+      expect(tabs(el)[2].getAttribute('aria-selected')).toBe('true');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [EffectsPageComponent] });
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/effects?onglet=egaliseur');
+      el = (await render()).nativeElement;
+      expect(tabs(el)[1].getAttribute('aria-selected')).toBe('true');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [EffectsPageComponent] });
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/effects?onglet=inconnu');
+      el = (await render()).nativeElement;
+      expect(tabs(el)[0].getAttribute('aria-selected')).toBe('true');
+    });
+  });
+
+  describe('UX4 — interrupteur et historique', () => {
+    it('« Effets activés » (role=switch) contourne la chaîne et se reflète', async () => {
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const sw = el.querySelector<HTMLButtonElement>('[role="switch"]')!;
+      expect(sw.textContent!.trim()).toBe('Effets activés');
+      expect(sw.getAttribute('aria-checked')).toBe('true');
+      sw.click();
+      fixture.detectChanges();
+      expect(TestBed.inject(AudioEngineService).bypassed()).toBe(true);
+      expect(sw.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('Annuler/Rétablir : boutons désactivés à vide, Ctrl+Z hors champ texte, annonce', async () => {
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const undo = el.querySelector<HTMLButtonElement>('button[aria-label^="Annuler"]')!;
+      const redo = el.querySelector<HTMLButtonElement>('button[aria-label^="Rétablir"]')!;
+      expect(undo.disabled).toBe(true);
+      expect(redo.disabled).toBe(true);
+      const rack = TestBed.inject(EffectsRackService);
+      rack.add('delay');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(undo.disabled).toBe(false);
+      // Dans un champ texte, Ctrl+Z appartient au champ.
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      expect(rack.slots()).toHaveLength(1);
+      input.remove();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      fixture.detectChanges();
+      expect(rack.slots()).toHaveLength(0);
+      expect(el.querySelector('.page-head [aria-live]')!.textContent).toContain('Annulé : ajout de');
+      expect(redo.disabled).toBe(false);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, bubbles: true }));
+      expect(rack.slots()).toHaveLength(1);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, bubbles: true }));
+      expect(rack.slots()).toHaveLength(1);
     });
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActiveEffectsService } from './active-effects.service';
+import { AudioEngineService } from './audio-engine.service';
 import { PlayerService } from '../services/player.service';
 import { EqualizerService } from './equalizer.service';
 import { EffectsRackService } from './effects-rack.service';
@@ -101,5 +102,16 @@ describe('ActiveEffectsService (UX2)', () => {
     eq.gains.set(BASS);
     slots.set([slot('1', 'reverb', true), slot('2', 'chorus', true)]);
     expect(s.tags().filter((t) => !t.startsWith('Vitesse')).length).toBe(s.count());
+  });
+
+  it('UX4 : badge « off » et libellé quand la chaîne est contournée', () => {
+    const engine = TestBed.inject(AudioEngineService);
+    expect(s.badge()).toBe(String(s.count()));
+    engine.setBypassed(true);
+    expect(s.bypassed()).toBe(true);
+    expect(s.badge()).toBe('off');
+    expect(s.ariaLabel()).toBe('Effets (contournés)');
+    engine.setBypassed(false);
+    expect(s.ariaLabel()).toMatch(/^Effets \(\d+ actifs?\)$/);
   });
 });

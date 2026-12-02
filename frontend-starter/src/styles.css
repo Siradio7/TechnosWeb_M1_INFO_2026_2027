@@ -47,6 +47,7 @@
   --ambient-mid: 0;
   --cover-accent: var(--color-accent);
   --toast-color: var(--color-accent);
+  --level: 0;
 
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;

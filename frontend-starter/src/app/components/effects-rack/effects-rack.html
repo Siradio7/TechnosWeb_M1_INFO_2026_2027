@@ -26,6 +26,22 @@
   @if (rack.slots().length === 0) {
     <p class="empty">La chaîne est vide : ajoutez un effet pour commencer.</p>
   }
+  <div class="cable" [class.flowing]="flowing()" [class.off]="bypassed()">
+    <span class="end">Entrée</span>
+    <svg class="wire" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path class="base" d="M0 6 H1000" />
+      <path class="flow" d="M0 6 H1000" />
+    </svg>
+    @for (slot of rack.slots(); track slot.uid) {
+      <span class="node" [class.on]="slot.enabled" aria-hidden="true"></span>
+    }
+    <svg class="wire" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path class="base" d="M0 6 H1000" />
+      <path class="flow" d="M0 6 H1000" />
+    </svg>
+    <span class="end">Sortie</span>
+    <span class="sr-only">{{ cableText() }}</span>
+  </div>
   @let cur = current();
   <ol
     class="list"

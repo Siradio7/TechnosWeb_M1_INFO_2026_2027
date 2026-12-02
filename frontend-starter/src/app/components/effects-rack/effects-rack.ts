@@ -7,6 +7,8 @@ import { RackSlot } from '../../shared/audio/effects/rack-slot';
 import { EffectSlotComponent } from '../effect-slot/effect-slot';
 import { PedalComponent } from '../pedal/pedal';
 import { IconComponent } from '../../shared/components/icon/icon';
+import { AudioEngineService } from '../../shared/audio/audio-engine.service';
+import { PlayerService } from '../../shared/services/player.service';
 
 /** Pédalier : ajout, réglage et réordonnancement des effets. */
 @Component({
@@ -19,6 +21,17 @@ export class EffectsRackComponent {
   readonly rack = inject(EffectsRackService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly engine = inject(AudioEngineService);
+  private readonly player = inject(PlayerService);
+
+  /** Effets contournés globalement (câble éteint). */
+  readonly bypassed = this.engine.bypassed;
+  /** Le câble de signal s'anime quand ça joue et que les effets sont actifs. */
+  readonly flowing = computed(() => this.player.isPlaying() && !this.engine.bypassed());
+  /** État du câble en texte. */
+  readonly cableText = computed(() =>
+    this.engine.bypassed() ? 'Effets contournés : le signal va directement à la sortie.' : this.player.isPlaying() ? 'Le signal traverse les pédales.' : 'En pause.',
+  );
 
   /** Message lu par les lecteurs d'écran après un déplacement au clavier. */
   readonly announcement = signal('');

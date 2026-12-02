@@ -1,0 +1,21 @@
+<div class="meters">
+  @for (g of groups; track g.label) {
+    <div class="group">
+      <div class="bars">
+        @for (m of g.meters; track m.key) {
+          <span
+            #bar
+            class="bar"
+            role="meter"
+            [attr.aria-label]="m.label"
+            aria-valuemin="-60"
+            aria-valuemax="0"
+            [attr.aria-valuenow]="db()[m.key]"
+            [attr.aria-valuetext]="db()[m.key] <= -60 ? 'silence' : db()[m.key] + ' dB'"
+          ><span class="fill"></span></span>
+        }
+      </div>
+      <span class="label" aria-hidden="true">{{ g.label === 'Entrée' ? 'In' : 'Out' }}</span>
+    </div>
+  }
+</div>

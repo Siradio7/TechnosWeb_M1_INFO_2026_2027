@@ -20,6 +20,9 @@ export class AuthService {
   // État réactif géré par des Signals
   readonly token = signal<string | null>(localStorage.getItem(AuthService.TOKEN_KEY));
   readonly currentUser = signal<User | null>(this.loadStoredUser());
+  private readonly _sessionsEnded = signal(0);
+  /** Nombre de déconnexions : permet d'oublier l'état local même si connexion et déconnexion se suivent de près. */
+  readonly sessionsEnded = this._sessionsEnded.asReadonly();
 
   // Signal dérivé : l'utilisateur est connecté si un token est présent
   readonly isLoggedIn = computed(() => !!this.token());
@@ -58,6 +61,7 @@ export class AuthService {
     localStorage.removeItem(AuthService.USER_KEY);
     this.token.set(null);
     this.currentUser.set(null);
+    this._sessionsEnded.update((n) => n + 1);
   }
 
   /** Mémorise le token et l'utilisateur reçus après connexion ou inscription. */

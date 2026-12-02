@@ -51,6 +51,10 @@ export class PlayerBarComponent {
 
   /** Nombre d'effets actifs (slots activés + égaliseur actif et non plat). */
   readonly activeFxCount = this.activeEffects.count;
+  /** Compteur affiché (« off » si les effets sont contournés). */
+  readonly fxBadge = this.activeEffects.badge;
+  readonly fxAriaLabel = this.activeEffects.ariaLabel;
+  readonly fxBypassed = this.activeEffects.bypassed;
 
   onSeek(event: Event): void {
     this.player.seek(Number((event.target as HTMLInputElement).value));

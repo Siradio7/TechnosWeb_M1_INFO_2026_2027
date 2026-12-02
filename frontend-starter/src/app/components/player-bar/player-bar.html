@@ -96,12 +96,13 @@
         type="button"
         id="fx-toggle"
         class="fx-btn"
-        [class.active]="activeFxCount() > 0"
+        [class.active]="activeFxCount() > 0 && !fxBypassed()"
+        [class.off]="fxBypassed()"
         (click)="fxPanel.toggle()"
         [attr.aria-expanded]="fxPanel.open()"
         aria-controls="fx-panel"
-        [attr.aria-label]="'Effets (' + activeFxCount() + (activeFxCount() > 1 ? ' actifs)' : ' actif)')">
-        FX <span class="count">{{ activeFxCount() }}</span>
+        [attr.aria-label]="fxAriaLabel()">
+        FX <span class="count">{{ fxBadge() }}</span>
       </button>
       <div class="volume">
         <button

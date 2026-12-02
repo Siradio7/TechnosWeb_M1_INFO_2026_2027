@@ -1,19 +1,90 @@
 <header class="page-head">
-  <div>
-    <p class="section-label">Chaîne d'effets</p>
-    <h1>Studio</h1>
+  <div class="title">
+    <div>
+      <p class="section-label">Chaîne d'effets</p>
+      <h1>Studio</h1>
+    </div>
+    <app-studio-meters />
   </div>
-  <ol class="path" aria-label="Parcours du signal">
-    <li class="step">Entrée</li>
-    <li class="arrow" aria-hidden="true">→</li>
-    <li class="step">Égaliseur</li>
-    <li class="arrow" aria-hidden="true">→</li>
-    <li class="step accent">{{ activePedals() }} {{ activePedals() > 1 ? 'pédales' : 'pédale' }}</li>
-    <li class="arrow" aria-hidden="true">→</li>
-    <li class="step">Sortie</li>
-  </ol>
+  <div class="head-actions">
+    <button
+      type="button"
+      class="round"
+      aria-label="Annuler (Ctrl+Z)"
+      title="Annuler (Ctrl+Z)"
+      [disabled]="!history.canUndo()"
+      (click)="history.undo()"
+    >
+      <span aria-hidden="true">↶</span>
+    </button>
+    <button
+      type="button"
+      class="round"
+      aria-label="Rétablir (Ctrl+Maj+Z)"
+      title="Rétablir (Ctrl+Maj+Z)"
+      [disabled]="!history.canRedo()"
+      (click)="history.redo()"
+    >
+      <span aria-hidden="true">↷</span>
+    </button>
+    <button
+      type="button"
+      role="switch"
+      class="fx-switch"
+      [class.on]="!engine.bypassed()"
+      [attr.aria-checked]="!engine.bypassed()"
+      (click)="engine.toggleBypassed()"
+    >
+      <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+      Effets activés
+    </button>
+  </div>
+  <p class="sr-only" aria-live="polite">{{ history.announcement() }}</p>
 </header>
-<app-playback-controls />
-<app-eq-curve-editor />
-<app-effects-rack />
-<app-user-presets />
+
+<ol class="path" aria-label="Parcours du signal">
+  <li class="step">Entrée</li>
+  <li class="arrow" aria-hidden="true">→</li>
+  <li class="step">Égaliseur</li>
+  <li class="arrow" aria-hidden="true">→</li>
+  <li class="step accent">{{ activePedals() }} {{ activePedals() > 1 ? 'pédales' : 'pédale' }}</li>
+  <li class="arrow" aria-hidden="true">→</li>
+  <li class="step">Sortie</li>
+</ol>
+
+<div class="tabs-scroll">
+  <div class="tablist" role="tablist" aria-label="Sections du Studio" (keydown)="onTabKey($event)">
+    <span #indicator class="indicator" aria-hidden="true"></span>
+    @for (t of tabs(); track t.id) {
+      <button
+        #tab
+        type="button"
+        role="tab"
+        class="tab"
+        [id]="'studio-tab-' + t.id"
+        [attr.aria-selected]="active() === t.id"
+        [attr.aria-controls]="'studio-panel-' + t.id"
+        [attr.tabindex]="active() === t.id ? 0 : -1"
+        (click)="select(t.id)"
+      >
+        {{ t.label }}
+        @if (t.badge) {
+          <span class="badge">{{ t.badge }}</span>
+        }
+      </button>
+    }
+  </div>
+</div>
+
+<section role="tabpanel" id="studio-panel-ambiances" aria-labelledby="studio-tab-ambiances" [hidden]="active() !== 'ambiances'" tabindex="0">
+  <app-playback-controls />
+</section>
+<section role="tabpanel" id="studio-panel-egaliseur" aria-labelledby="studio-tab-egaliseur" [hidden]="active() !== 'egaliseur'" tabindex="0">
+  <app-eq-curve-editor />
+</section>
+<section role="tabpanel" id="studio-panel-pedalier" aria-labelledby="studio-tab-pedalier" [hidden]="active() !== 'pedalier'" tabindex="0">
+  <app-effects-rack />
+</section>
+<section role="tabpanel" id="studio-panel-reglages" aria-labelledby="studio-tab-reglages" [hidden]="active() !== 'reglages'" tabindex="0">
+  <app-user-presets />
+</section>

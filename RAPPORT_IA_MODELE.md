@@ -776,3 +776,40 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Un test du testeur attendait à tort `busy` faux alors que le fichier suivant venait de partir. Il a été corrigé.
 * **Limite connue :** le tri s'applique à la page affichée, puisque la pagination est faite côté serveur.
 * **Vérifications :** 131 tests ajoutés. Frontend : 2123 tests sur 2123 réussis, et `ng build` réussit. Vérifié dans le navigateur en vue bureau : un clic sur une ligne lance la lecture, l'égaliseur apparaît sur la ligne en cours, la carte « Écoutés récemment » s'affiche, la durée (5:20) est connue après la lecture, et la forme d'onde dans la barre de lecture compte 241 éléments SVG.
+
+## UX4 — Studio en onglets
+
+* **Modifications apportées :**
+  - `components/effects-page/` : quatre onglets, Ambiances, Égaliseur, Pédalier et Mes réglages.
+    - Motif ARIA `tablist` : flèches, Début et Fin, un seul onglet atteignable avec Tab.
+    - Indicateur glissant, sans animation sous reduced-motion.
+    - L'onglet actif est mémorisé dans localStorage et reflété dans l'URL (`?onglet=`).
+    - L'en-tête contient les vu-mètres, Annuler/Rétablir et l'interrupteur « Effets activés » (`role="switch"`).
+  - `shared/audio/audio-engine.service.ts` :
+    - Contournement global : le volume de l'entrée descend en 15 ms, l'entrée est reliée directement à la sortie, puis le volume remonte. Les effets et leurs réglages sont conservés.
+    - Quatre analyseurs, entrée et sortie en gauche/droite, pour les vu-mètres.
+    - Les boutons FX affichent « FX off » quand les effets sont contournés.
+  - `shared/audio/studio/` : Annuler/Rétablir, sur une pile bornée à 50 pas. Le service compare l'état avant et après chaque changement (vitesse, hauteur, égaliseur, pédales) au lieu d'instrumenter chaque action, et couvre donc aussi les ambiances et « Mes réglages ».
+    - Un geste de potard compte pour un seul pas.
+    - Raccourcis Ctrl/Cmd+Z, Ctrl/Cmd+Maj+Z et Ctrl+Y, ignorés dans les champs texte.
+    - Annonce « Annulé : … » en `aria-live`.
+    - `effects-rack.service.ts` gagne `restore()`, qui conserve les identifiants et l'ordre des pédales.
+  - `components/studio-meters/` : vu-mètres en CSS (crête et RMS, plancher à −60 dB, retombée progressive), `role="meter"`. Ils tournent à environ 30 images par seconde et s'arrêtent quand la page est cachée, en pause ou à la destruction.
+  - `components/effects-rack/` et `components/pedal/` :
+    - un câble de signal Entrée → pédales → Sortie, animé pendant la lecture et éteint quand les effets sont contournés ;
+    - des pédales en relief, avec une LED d'état et une légère bascule 3D au survol, désactivée sous reduced-motion.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Le regroupement d'Annuler se faisait sur le libellé seul. Deux potards d'une même pédale, deux pédales du même type ou deux bandes d'égaliseur réglés coup sur coup formaient donc un seul pas.
+    - Un geste se regroupe maintenant sur une clé précise : la pédale et son paramètre, ou la bande d'égaliseur (`changeKey`).
+  - L'historique d'Annuler survivait à la déconnexion, si bien que le compte suivant pouvait annuler les réglages du précédent.
+    - Il est maintenant vidé à chaque changement de compte. `AuthService` compte les déconnexions, pour qu'une connexion suivie d'une déconnexion rapprochée soit aussi détectée.
+  - Une navigation vers `/effects?onglet=X` alors que le Studio était déjà affiché ne changeait pas d'onglet. Les onglets suivent maintenant l'URL à chaque navigation.
+  - Le bloc CSS du câble était recopié dans la media query mobile. Le doublon a été supprimé.
+* **Limites connues :**
+  - Le contournement n'annule pas la vitesse de lecture, qui est appliquée aux platines et non à la chaîne d'effets.
+  - Un preset appliqué automatiquement au changement de morceau entre dans l'historique comme un pas « application de réglages ».
+* **Vérifications :** 47 tests ajoutés par le sous-agent de test, plus ceux de l'implémentation. Frontend : 2195 tests sur 2195 réussis, et `ng build` réussit. Vérifié dans le navigateur pendant la lecture d'un morceau :
+  - les vu-mètres bougent, autour de −17 à −24 dB ;
+  - l'interrupteur coupe les effets, et la barre de lecture affiche alors « FX off » ;
+  - après l'application de l'ambiance « Slowed + Reverb », Annuler retire la pédale d'un coup et annonce « Annulé : application de réglages » ;
+  - l'URL suit l'onglet choisi (`?onglet=pedalier`).

@@ -31,6 +31,7 @@ export class MiniPlayerComponent {
   /** Ligne secondaire : effets actifs (« FX · Réverb, Son 8D ») ou nom de fichier. */
   readonly subtitle = computed(() => {
     const tags = this.activeEffects.tags();
+    if (tags.length && this.activeEffects.bypassed()) return 'FX off';
     return tags.length ? `FX · ${tags.join(', ')}` : (this.player.currentTrack()?.originalName ?? '');
   });
 

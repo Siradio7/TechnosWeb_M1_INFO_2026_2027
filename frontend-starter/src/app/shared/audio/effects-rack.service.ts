@@ -172,6 +172,29 @@ export class EffectsRackService implements OnDestroy {
     this.update(slots);
   }
 
+  /**
+   * Restaure exactement des emplacements (uids compris), par exemple pour Annuler/Rétablir.
+   * Les instances déjà construites reçoivent les valeurs restaurées ; les autres sont créées par sync().
+   */
+  restore(slots: readonly RackSlot[]): void {
+    const valid = slots
+      .filter((s) => Object.hasOwn(EFFECT_REGISTRY, s.kind))
+      .slice(0, MAX_SLOTS)
+      .map((s) => ({ ...s, params: { ...s.params } }));
+    this.update(valid);
+    for (const slot of valid) {
+      const inst = this.instances.get(slot.uid);
+      if (!inst) {
+        continue;
+      }
+      for (const [key, value] of Object.entries(slot.params)) {
+        inst.setParam(key, value);
+      }
+      inst.setMix(slot.mix);
+      inst.setBypassed(!slot.enabled);
+    }
+  }
+
   /** Retire tous les effets. */
   clear(): void {
     this.update([]);

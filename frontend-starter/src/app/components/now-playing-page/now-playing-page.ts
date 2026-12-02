@@ -63,6 +63,10 @@ export class NowPlayingPageComponent {
   readonly fxTags = this.activeEffects.tags;
   /** Nombre d'effets actifs (même calcul que le bouton FX de la barre de lecture). */
   readonly activeFxCount = this.activeEffects.count;
+  /** Compteur affiché (« off » si les effets sont contournés). */
+  readonly fxBadge = this.activeEffects.badge;
+  readonly fxAriaLabel = this.activeEffects.ariaLabel;
+  readonly fxBypassed = this.activeEffects.bypassed;
   /** Libellé du mode de répétition (identique à la barre de lecture). */
   readonly repeatLabel = computed(() => repeatLabel(this.player.repeat()));
 

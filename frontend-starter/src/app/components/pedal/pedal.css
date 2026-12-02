@@ -1,11 +1,17 @@
 :host { display: block; height: 100%; }
 .pedal {
   display: flex; flex-direction: column; gap: var(--space-3); height: 100%;
-  padding: var(--space-3); background: var(--color-surface-2);
-  border: 1px solid var(--color-border); border-radius: 14px;
-  transition: border-color 0.15s;
+  padding: var(--space-3);
+  /* Relief : dégradé vertical, reflet en haut, ombre portée. */
+  background: linear-gradient(180deg, var(--color-surface-2), var(--color-surface));
+  border: 1px solid var(--color-border); border-radius: var(--radius-xl);
+  box-shadow: inset 0 1px 0 var(--surface-hover), var(--shadow-float);
+  transform-style: preserve-3d;
+  transition: border-color var(--dur-fast), transform var(--dur-med) var(--ease-out), box-shadow var(--dur-med) var(--ease-out);
 }
-.pedal.selected { border-color: var(--color-accent); }
+.pedal:hover { transform: translateY(-6px) rotateX(4deg); }
+.pedal.selected { border-color: var(--color-accent); box-shadow: inset 0 1px 0 var(--surface-hover), var(--glow-accent), var(--shadow-float); }
+.pedal.bypassed { background: var(--color-surface); }
 /* Le bouton de sélection couvre tout l'en-tête ; le contenu visible passe au travers. */
 .top { position: relative; display: flex; align-items: flex-start; gap: var(--space-1); min-height: 44px; }
 .select {
@@ -20,17 +26,24 @@
 }
 .pos { font-size: 12px; font-weight: 600; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
 .led { justify-self: end; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--color-off); }
-.led.on { background: var(--color-accent); box-shadow: 0 0 8px var(--color-accent); }
+.led { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6); }
+.led.on { background: var(--color-accent); box-shadow: 0 0 8px var(--color-accent); animation: led 1.6s ease-in-out infinite; }
+@keyframes led {
+  0%, 100% { box-shadow: 0 0 6px var(--color-accent); }
+  50% { box-shadow: 0 0 14px var(--color-accent), 0 0 24px var(--color-accent); }
+}
 .name { grid-column: 1 / -1; margin: 0; font-family: var(--font-display); font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
 .grip { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--color-text-muted); cursor: grab; border-radius: var(--radius-sm); }
 .grip:hover { color: var(--color-text); }
 .knobs { display: flex; justify-content: space-around; gap: var(--space-1); flex: 1; align-items: flex-start; }
 .toggle { width: 100%; color: var(--color-text-muted); background: var(--color-bg); border: 1px solid var(--color-border); }
 .toggle:hover:not(:disabled) { color: var(--color-text); background: var(--color-border); }
-.toggle.on { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--color-accent); }
+.toggle.on { color: var(--color-on-accent); background: var(--gradient-accent); border-color: var(--color-accent); box-shadow: var(--glow-accent); }
 .toggle.on:hover:not(:disabled) { background: var(--color-accent-hover); }
 @media (prefers-reduced-motion: reduce) {
   .pedal { transition: none; }
+  .pedal:hover { transform: none; }
+  .led.on { animation: none; }
 }
 
 .note { margin: 0; font-size: 12px; font-style: italic; color: var(--color-text-muted); }
