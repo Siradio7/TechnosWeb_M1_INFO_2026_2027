@@ -64,7 +64,7 @@ describe('thème sombre — styles.css', () => {
       'font-body', 'font-display', 'focus-ring',
     ];
     for (const v of vars) expect(styles, v).toMatch(new RegExp(`--${v}\\s*:`));
-    expect(cssVar('color-bg').toUpperCase()).toBe('#0E1013');
+    expect(cssVar('color-bg').toUpperCase()).toBe('#07080A');
     expect(cssVar('color-surface').toUpperCase()).toBe('#171A1F');
     expect(cssVar('color-surface-2').toUpperCase()).toBe('#1F232A');
     expect(cssVar('color-accent').toUpperCase()).toBe('#F5A524');
@@ -205,5 +205,126 @@ describe('contrastes WCAG (texte normal ≥ 4,5:1)', () => {
     const m = html.match(/style="color:\s*(#[0-9a-f]{3,6})/i);
     const color = m ? m[1] : success;
     expect(contrast(color, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// --- UX1 : effets visuels globaux -------------------------------------------
+type RGBA = [number, number, number, number];
+const parseColor = (c: string): RGBA => {
+  const m = c.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+))?\s*\)/);
+  if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+  const [r, g, b] = hexToRgb(c);
+  return [r, g, b, 1];
+};
+/** Composition « source-over » d'une couleur (avec alpha) sur un fond opaque. */
+const over = (fg: RGBA, bg: [number, number, number], alphaScale = 1): [number, number, number] => {
+  const a = fg[3] * alphaScale;
+  return [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a)) as [number, number, number];
+};
+const toHex = (rgb: [number, number, number]) =>
+  '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+
+describe('UX1 — variables et classes globales (styles.css)', () => {
+  it('fond de page #07080A', () => {
+    expect(cssVar('color-bg').toUpperCase()).toBe('#07080A');
+  });
+
+  it('déclare --glass-bg, --glass-bg-strong, --glass-border, --glass-blur, --glow-accent, --gradient-accent', () => {
+    expect(parseColor(cssVar('glass-bg'))[3]).toBeGreaterThan(0);
+    expect(parseColor(cssVar('glass-bg'))[3]).toBeLessThan(1);
+    expect(parseColor(cssVar('glass-bg-strong'))[3]).toBeGreaterThan(parseColor(cssVar('glass-bg'))[3]);
+    expect(cssVar('glass-border')).toMatch(/rgba\(/);
+    expect(cssVar('glass-blur')).toMatch(/^\d+px$/);
+    expect(cssVar('glow-accent')).toMatch(/rgba\(245,\s*165,\s*36/);
+    expect(cssVar('gradient-accent')).toMatch(/^linear-gradient\(/);
+  });
+
+  it('.glass : fond translucide, bordure, rayon et backdrop-filter (+ préfixe -webkit-)', () => {
+    const rule = styles.match(/\.glass\s*\{([^}]*)\}/)![1];
+    expect(rule).toMatch(/background:\s*var\(--glass-bg\)/);
+    expect(rule).toMatch(/border:\s*1px solid var\(--glass-border\)/);
+    expect(rule).toMatch(/border-radius:/);
+    expect(rule).toMatch(/(^|[^-])backdrop-filter:\s*blur\(var\(--glass-blur\)\)/);
+    expect(rule).toMatch(/-webkit-backdrop-filter:\s*blur\(var\(--glass-blur\)\)/);
+  });
+
+  it('@supports not (backdrop-filter) : repli opaque pour .glass', () => {
+    const m = styles.match(/@supports\s+not\s*\(backdrop-filter:[^{]*\{\s*\.glass\s*\{([^}]*)\}/);
+    expect(m).not.toBeNull();
+    const bgc = m![1].match(/background:\s*([^;]+)/)![1].trim();
+    const resolved = bgc.startsWith('var(') ? cssVar(bgc.slice(6, -1)) : bgc;
+    expect(parseColor(resolved)[3]).toBe(1);
+    expect(contrast(cssVar('color-text-muted'), resolved)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('prefers-reduced-motion : coupe transitions/animations, les transitions de vue et le déplacement au survol', () => {
+    const block = styles.slice(styles.search(/@media\s*\(prefers-reduced-motion:\s*reduce\)/));
+    expect(block).toMatch(/transition:\s*none\s*!important/);
+    expect(block).toMatch(/animation:\s*none\s*!important/);
+    expect(block).toMatch(/::view-transition-old\(root\)[^{]*::view-transition-new\(root\)\s*\{[^}]*animation:\s*none/);
+    expect(block).toMatch(/:hover[^{]*\{[^}]*transform:\s*none/);
+  });
+
+  it('plus aucune classe snackbar MatSnackBar dans styles.css', () => {
+    expect(styles).not.toMatch(/snackbar/i);
+  });
+
+  it('bouton principal : texte on-accent lisible sur chaque couleur du dégradé (≥ 4,5:1)', () => {
+    const stops = cssVar('gradient-accent').match(/#[0-9A-Fa-f]{6}/g)!;
+    expect(stops.length).toBeGreaterThanOrEqual(2);
+    for (const s of stops) expect(contrast(cssVar('color-on-accent'), s), s).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('UX1 — transitions de vue (main.ts)', () => {
+  const main = read('main.ts');
+  it('withViewTransitions avec skipInitialTransition', () => {
+    expect(main).toMatch(/withViewTransitions\(\s*\{[^]*skipInitialTransition:\s*true/);
+  });
+  it('onViewTransitionCreated saute la transition sous prefers-reduced-motion (garde typeof matchMedia)', () => {
+    expect(main).toMatch(/onViewTransitionCreated/);
+    expect(main).toMatch(/typeof matchMedia === 'function'/);
+    expect(main).toMatch(/matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches[^]*transition\.skipTransition\(\)/);
+  });
+  it('(note) onViewTransitionCreated est une fonction inline non exportée : seule une vérification statique est possible', () => {
+    expect(main).not.toMatch(/export\s+(const|function)\s+\w*[Tt]ransition/);
+  });
+});
+
+describe('UX1 — contraste sur les panneaux en verre au-dessus du fond ambiant (pire cas)', () => {
+  const ambient = read('app/components/ambient-background/ambient-background.css');
+  const bg = hexToRgb(cssVar('color-bg'));
+  const halos = [...ambient.matchAll(/rgba\([^)]*\)/g)].map((m) => parseColor(m[0]));
+  const glass = parseColor(cssVar('glass-bg'));
+
+  // Pire cas : centre de chaque halo à opacité maximale (0,77 + 1 × 0,23 = 1), tous superposés.
+  let behind: [number, number, number] = bg;
+  for (const h of halos) behind = over(h, behind);
+  const amberOnly = over(halos[0], bg);
+  const panelAll = toHex(over(glass, behind));
+  const panelAmber = toHex(over(glass, amberOnly));
+  const strong = toHex(over(parseColor(cssVar('glass-bg-strong')), behind));
+
+  it('les halos du fond ambiant sont lus (ambre, turquoise, violet)', () => {
+    expect(halos.length).toBeGreaterThanOrEqual(3);
+    expect(halos[0].slice(0, 3)).toEqual([245, 165, 36]);
+  });
+
+  for (const [name, fgVar] of [['texte', 'color-text'], ['texte atténué', 'color-text-muted']] as const) {
+    it(`${name} sur .glass au-dessus du halo ambre seul (${panelAmber}) ≥ 4,5:1`, () => {
+      expect(contrast(cssVar(fgVar), panelAmber)).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`${name} sur .glass au-dessus des trois halos superposés (${panelAll}) ≥ 4,5:1`, () => {
+      expect(contrast(cssVar(fgVar), panelAll)).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`${name} sur un toast (--glass-bg-strong, ${strong}) ≥ 4,5:1`, () => {
+      expect(contrast(cssVar(fgVar), strong)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it('couleurs d’état du toast (succès, erreur, accent) lisibles sur --glass-bg-strong au pire cas', () => {
+    for (const v of ['color-success', 'color-error', 'color-accent']) {
+      expect(contrast(cssVar(v), strong), v).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

@@ -710,3 +710,21 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Un préchargement n'était pas revérifié quand la répétition, l'aléatoire ou la file changeaient : il est maintenant invalidé et refait.
   - Une reprise suivie aussitôt de « suivant » pendant un fondu relançait l'ancienne platine vidée, ce qui affichait une fausse erreur.
 * **Vérifications :** 76 tests ajoutés (`player.crossfade.spec.ts`). Frontend : 1803 tests sur 1803 réussis, et `ng build` réussit. Vérifié dans le navigateur : avec un fondu de 12 s, le lecteur bascule vers la piste suivante 12 s avant la fin. Le rendu sonore reste à valider à l'écoute.
+
+## Refonte UX v2 — maquette et UX1 (effets globaux)
+
+* **Démarche :** l'interface a été passée en revue en version bureau et mobile. Les constats : un mobile inutilisable (titres coupés à une lettre, menu en haut de l'écran, barre de lecture de 250 px), un Studio en colonne de 2000 px, une bibliothèque peu interactive et des styles incohérents.
+  - Une maquette v2 a été proposée. À la demande de l'utilisateur, la partie bureau a été refaite « avec des effets partout » : verre dépoli, halos animés, lueurs, pochettes générées.
+  - La maquette a été validée, puis ajoutée au plan en 4 étapes (UX1 à UX4).
+* **Modifications apportées (UX1) :**
+  - `src/styles.css` : variables pour le verre, les lueurs, les dégradés et les durées, classe `.glass` avec repli `@supports`, fond `#07080A`, bouton principal en dégradé lumineux, et blocs `prefers-reduced-motion`.
+  - `components/ambient-background/` : deux halos animés en CSS. Pendant la lecture, ils réagissent aux basses (boucle rAF limitée à 30 i/s, seulement avec un analyser) et sont statiques sous reduced motion.
+  - `src/main.ts` : `withViewTransitions()`, avec la transition sautée sous reduced motion.
+  - `shared/components/cover/` : des pochettes générées et déterministes (hachage FNV-1a, 6 recettes de dégradés), utilisées dans la bibliothèque, la barre de lecture, la vue « En cours » et les playlists.
+  - `shared/services/notification.service.ts` et `components/toast-host/` : des notifications en verre, avec action, au plus 3 à la fois, et mises en pause au survol ou au focus. Elles remplacent tous les `MatSnackBar`, avec l'action « Lire » après un import.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Une règle de la coque écrasait le `position: fixed` des toasts, qui devenaient invisibles.
+  - La sortie de la souris fermait un toast qui avait encore le focus clavier (WCAG 2.2.1).
+  - La lueur « en cours » restait affichée en pause.
+  - Le fond ambiant faisait tourner une boucle sans analyser.
+* **Vérifications :** 77 tests ajoutés, dont le calcul du contraste dans le pire cas (halos superposés sous le verre : au moins 4,79:1). Frontend : 1880 tests sur 1880 réussis, et `ng build` réussit. Vérifié dans le navigateur, avec un serveur de vérification séparé, car le `ng serve` de l'utilisateur ne se mettait plus à jour.

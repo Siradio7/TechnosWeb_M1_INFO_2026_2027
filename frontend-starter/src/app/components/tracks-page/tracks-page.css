@@ -19,14 +19,16 @@
 .tracks-table { width: 100%; border-collapse: collapse; }
 .tracks-table th { text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--color-text-muted); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
 .tracks-table td { padding: var(--space-2) var(--space-3); vertical-align: middle; }
-.tracks-table tbody tr:hover, .tracks-table tbody tr.active { background: var(--color-surface-2); }
+.tracks-table tbody tr { transition: background-color var(--dur-med) var(--ease-out); }
+.tracks-table tbody tr:hover { background: var(--surface-hover); }
+.tracks-table tbody tr.active { background: var(--gradient-current); }
+.tracks-table tbody tr td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.tracks-table tbody tr td:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .tracks-table tr.active .track-title { color: var(--color-accent); }
 .col-num { width: 3rem; text-align: center; color: var(--color-text-muted); }
 .now { color: var(--color-accent); display: inline-flex; }
 .col-actions { width: 1%; white-space: nowrap; }
 .title-cell { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.thumb { flex: none; width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-accent);
-  display: inline-flex; align-items: center; justify-content: center; }
 .title-text { display: grid; min-width: 0; }
 .title-text b, .title-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { display: inline-block; padding: 2px var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-pill); font-size: 0.75rem; color: var(--color-text-muted); }

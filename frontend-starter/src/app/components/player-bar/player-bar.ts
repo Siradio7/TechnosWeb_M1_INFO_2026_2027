@@ -6,13 +6,14 @@ import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { FxPanelService } from '../../shared/services/fx-panel.service';
 import { IconComponent } from '../../shared/components/icon/icon';
+import { CoverComponent } from '../../shared/components/cover/cover';
 import { formatTime } from './format-time';
 import { formatRate } from '../../shared/audio/format-rate';
 
 /** Barre de lecture fixe en bas de l'écran (contrôles du lecteur global). */
 @Component({
   selector: 'app-player-bar',
-  imports: [IconComponent, RouterLink],
+  imports: [IconComponent, RouterLink, CoverComponent],
   templateUrl: './player-bar.html',
   styleUrl: './player-bar.css',
 })

@@ -2,11 +2,12 @@ import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HttpEvent, HttpEventType } from '@angular/common/http';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { IconComponent } from '../../shared/components/icon/icon';
+import { CoverComponent } from '../../shared/components/cover/cover';
+import { NotificationService } from '../../shared/services/notification.service';
 import { PlaylistService } from '../../shared/playlists/playlist.service';
 import { PLAYLIST_NAME_MAX, Playlist } from '../../shared/playlists/playlist';
 
@@ -39,16 +40,16 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
  * - Pagination serveur avec contrôles aux bornes
  * - Téléversement multipart avec progression (0-100%) et validation locale (taille <= 25 Mo et format audio)
  * - Lecture et mise en file via le lecteur global (PlayerService)
- * - Suppression de pistes avec confirmation, protection anti-rebond et notifications SnackBar
+ * - Suppression de pistes avec confirmation, protection anti-rebond et notifications
  */
 @Component({
-  imports: [ReactiveFormsModule, IconComponent],
+  imports: [ReactiveFormsModule, IconComponent, CoverComponent],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
 export class TracksPageComponent {
   private readonly service = inject(TrackService);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly notifications = inject(NotificationService);
   readonly player = inject(PlayerService);
   readonly playlists = inject(PlaylistService);
   /** Les requêtes en cours sont annulées si l'on quitte la page : aucun effet sur un composant détruit. */
@@ -204,9 +205,10 @@ export class TracksPageComponent {
           const track = event.body!;
           console.debug('[TracksPage] Piste téléversée avec succès', track.id);
           this.uploadSuccess.set(`Piste "${track.title}" importée avec succès !`);
-          this.snackBar.open(`Piste "${track.title}" ajoutée avec succès`, 'Fermer', {
-            duration: 3500,
-            panelClass: ['snackbar-success'],
+          this.notifications.show({
+            message: `Piste "${track.title}" ajoutée avec succès`,
+            kind: 'success',
+            action: { label: 'Lire', run: () => this.player.playTrack(track) },
           });
           this.uploading.set(false);
           this.uploadProgress.set(null);
@@ -223,10 +225,7 @@ export class TracksPageComponent {
         console.error('[TracksPage] Échec du téléversement', err);
         const message = err.error?.message ?? 'Échec lors du téléversement du fichier';
         this.uploadError.set(message);
-        this.snackBar.open(message, 'Fermer', {
-          duration: 5000,
-          panelClass: ['snackbar-error'],
-        });
+        this.notifications.show({ message, kind: 'error' });
         this.uploading.set(false);
         this.uploadProgress.set(null);
       },
@@ -236,7 +235,7 @@ export class TracksPageComponent {
   /**
    * Supprime la piste sélectionnée avec confirmation préalable,
    * protection anti-rebond (désactivation double-clic),
-   * notification SnackBar et gestion spécifique du cas 404.
+   * notification et gestion spécifique du cas 404.
    */
   deleteTrack(track: Track): void {
     if (this.deletingTrackId()) {
@@ -258,11 +257,8 @@ export class TracksPageComponent {
         this.player.removeFromQueue(track.id);
         this.removeFromPlaylists(track.id);
 
-        // Notification de succès via MatSnackBar
-        this.snackBar.open(`Piste "${track.title}" supprimée avec succès`, 'Fermer', {
-          duration: 3500,
-          panelClass: ['snackbar-success'],
-        });
+        // Notification de succès
+        this.notifications.show({ message: `Piste "${track.title}" supprimée avec succès`, kind: 'success' });
 
         // Si on supprime le dernier élément d'une page > 1, revenir à la page précédente
         if (this.tracks().length === 1 && this.page() > 1) {
@@ -275,21 +271,14 @@ export class TracksPageComponent {
         this.deletingTrackId.set(null);
 
         if (err.status === 404) {
-          this.snackBar.open(
-            `Cette piste n'existe plus ou a déjà été supprimée.`,
-            'Fermer',
-            { duration: 5000, panelClass: ['snackbar-error'] }
-          );
+          this.notifications.show({ message: `Cette piste n'existe plus ou a déjà été supprimée.`, kind: 'error' });
           this.player.removeFromQueue(track.id);
           this.removeFromPlaylists(track.id);
           // Actualise la liste pour retirer la piste orpheline de l'affichage
           this.load();
         } else {
           const message = err.error?.message ?? 'Impossible de supprimer cette piste';
-          this.snackBar.open(message, 'Fermer', {
-            duration: 5000,
-            panelClass: ['snackbar-error'],
-          });
+          this.notifications.show({ message, kind: 'error' });
         }
       },
     });

@@ -1,0 +1,9 @@
+:host {
+  flex: none; display: grid; place-items: center; overflow: hidden;
+  border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: box-shadow var(--dur-med) var(--ease-out);
+}
+:host(.glow) { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 32px -6px var(--cover-accent, var(--color-accent)); }
+:host(.playing) { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), var(--glow-accent); }
+.overlay { color: rgba(255, 255, 255, 0.55); mix-blend-mode: overlay; }
+:host(.large) { border-radius: var(--radius-xl); }

@@ -8,6 +8,8 @@ import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { UserPresetService } from '../../shared/audio/user-presets/user-preset.service';
 import { PlayerBarComponent } from '../player-bar/player-bar';
 import { FxPanelComponent } from '../fx-panel/fx-panel';
+import { AmbientBackgroundComponent } from '../ambient-background/ambient-background';
+import { ToastHostComponent } from '../toast-host/toast-host';
 import { FxPanelService } from '../../shared/services/fx-panel.service';
 import { IconComponent } from '../../shared/components/icon/icon';
 import { APP_NAME } from '../../shared/app-config';
@@ -18,7 +20,7 @@ import { APP_NAME } from '../../shared/app-config';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PlayerBarComponent, FxPanelComponent, IconComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, PlayerBarComponent, FxPanelComponent, IconComponent, AmbientBackgroundComponent, ToastHostComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

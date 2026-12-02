@@ -1,7 +1,7 @@
 @if (player.currentTrack(); as track) {
   <section class="player-bar" aria-label="Lecteur audio">
     <div class="info">
-      <div class="thumb" aria-hidden="true"><app-icon name="wave" [size]="24" /></div>
+      <app-cover class="thumb" [seed]="track.id" [size]="52" [glow]="player.isPlaying()" />
       <a class="meta" routerLink="/now-playing" [attr.aria-label]="'Afficher la lecture en cours : ' + track.title">
         <b class="title">{{ track.title }}</b>
         <span class="file">{{ track.originalName }}</span>
@@ -31,6 +31,7 @@
         <button
           type="button"
           class="icon-btn play"
+          [class.pulsing]="player.isPlaying()"
           (click)="player.togglePlay()"
           [attr.aria-label]="player.isPlaying() ? 'Pause' : 'Lecture'">
           <app-icon [name]="player.isPlaying() ? 'pause' : 'play'" />

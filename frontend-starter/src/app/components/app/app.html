@@ -1,6 +1,7 @@
 @if (auth.isLoggedIn()) {
+  <app-ambient-background />
   <div class="shell">
-    <nav class="sidebar" aria-label="Navigation principale" [attr.inert]="overlayOpen() ? '' : null">
+    <nav class="sidebar glass" aria-label="Navigation principale" [attr.inert]="overlayOpen() ? '' : null">
       <a class="logo" routerLink="/tracks">
         <app-icon name="wave" [size]="26" />
         <span>{{ appName }}</span>
@@ -37,7 +38,7 @@
         <app-icon name="logout" />Déconnexion
       </button>
     </nav>
-    <main class="content" [attr.inert]="overlayOpen() ? '' : null">
+    <main class="content glass" [attr.inert]="overlayOpen() ? '' : null">
       <router-outlet />
     </main>
     @if (fxPanel.open()) {
@@ -48,6 +49,7 @@
     }
   </div>
   <app-player-bar />
+  <app-toast-host />
 } @else {
   <header class="public-header">
     <a class="logo" routerLink="/login">

@@ -3,7 +3,7 @@
 /* Thème « studio sombre » : variables de conception globales. */
 :root {
   color-scheme: dark;
-  --color-bg: #0E1013;
+  --color-bg: #07080A;
   --color-surface: #171A1F;
   --color-surface-2: #1F232A;
   --color-border: #2A2F37;
@@ -27,6 +27,26 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+
+  /* Effets visuels : verre dépoli, lueurs, dégradés et durées d'animation. */
+  --glass-bg: rgba(23, 26, 31, 0.55);
+  --glass-bg-strong: rgba(23, 26, 31, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-blur: 24px;
+  --radius-xl: 18px;
+  --glow-accent: 0 0 0 1px rgba(245, 165, 36, 0.35), 0 8px 28px -4px rgba(245, 165, 36, 0.45);
+  --gradient-accent: linear-gradient(135deg, #FFC35C 0%, #F5A524 50%, #E08A00 100%);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 250ms;
+  --surface-hover: rgba(255, 255, 255, 0.04);
+  --gradient-current: linear-gradient(90deg, rgba(245, 165, 36, 0.16), rgba(245, 165, 36, 0) 80%);
+  --shadow-float: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+  /* Valeurs par défaut des variables pilotées par les composants. */
+  --ambient-bass: 0;
+  --ambient-mid: 0;
+  --cover-accent: var(--color-accent);
+  --toast-color: var(--color-accent);
 
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -53,14 +73,20 @@ button, .btn-primary {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: 44px; padding: 0 var(--space-5);
   font: inherit; font-weight: 600;
-  color: var(--color-on-accent); background: var(--color-accent);
+  color: var(--color-on-accent); background: var(--gradient-accent);
   border: 0; border-radius: var(--radius-pill); cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
+  box-shadow: 0 6px 20px -6px rgba(245, 165, 36, 0.55);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-med) var(--ease-out), transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
-button:hover:not(:disabled), .btn-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+button:hover:not(:disabled), .btn-primary:hover:not(:disabled) {
+  background: var(--gradient-accent); transform: translateY(-1px);
+  box-shadow: 0 10px 28px -6px rgba(245, 165, 36, 0.7);
+}
+button:active:not(:disabled) { transform: translateY(0); }
 /* Désactivé : surface neutre et texte atténué, pour ne pas confondre avec un bouton actif ou pressé. */
 button:disabled, button:disabled:hover {
-  background: var(--color-surface-2);
+  background: var(--color-surface-2); box-shadow: none; transform: none;
   color: var(--color-text-muted);
   border-color: var(--color-border);
   cursor: not-allowed;
@@ -68,16 +94,17 @@ button:disabled, button:disabled:hover {
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
 textarea:focus-visible, summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
-.btn-secondary { color: var(--color-text); background: var(--color-surface-2); border: 1px solid var(--color-border); }
+.btn-secondary { color: var(--color-text); background: var(--color-surface-2); border: 1px solid var(--color-border); box-shadow: none; }
+.btn-secondary:hover:not(:disabled), .btn-icon:hover:not(:disabled), .btn-ghost:hover:not(:disabled) { box-shadow: none; transform: none; }
 .btn-secondary:hover:not(:disabled) { background: var(--color-border); }
 
 .btn-icon {
   width: 44px; height: 44px; min-height: 44px; padding: 0;
-  color: var(--color-text-muted); background: transparent; border-radius: var(--radius-pill);
+  color: var(--color-text-muted); background: transparent; border-radius: var(--radius-pill); box-shadow: none;
 }
 .btn-icon:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-2); }
 
-.btn-ghost { color: var(--color-text-muted); background: transparent; }
+.btn-ghost { color: var(--color-text-muted); background: transparent; box-shadow: none; }
 .btn-ghost:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-2); }
 
 /* Champs de saisie. */
@@ -131,25 +158,28 @@ audio { width: 100%; }
   .grid .card { margin-bottom: 1rem; }
 }
 
-/* Messages MatSnackBar adaptés au fond sombre. */
-.snackbar-success {
-  --mat-snack-bar-button-color: #6EE7B7;
-  --mdc-snackbar-container-color: #1F232A;
-  --mdc-snackbar-supporting-text-color: #F2F4F7;
-  --mat-snack-bar-container-color: #1F232A;
-  --mat-snack-bar-supporting-text-color: #F2F4F7;
+/* Panneau en verre dépoli (repli opaque si backdrop-filter n'est pas pris en charge). */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .glass { background: #171A1F; }
 }
 
-.snackbar-error {
-  --mat-snack-bar-button-color: #FF8A80;
-  --mdc-snackbar-container-color: #3A1F22;
-  --mdc-snackbar-supporting-text-color: #F2F4F7;
-  --mat-snack-bar-container-color: #3A1F22;
-  --mat-snack-bar-supporting-text-color: #F2F4F7;
-}
+/* Transitions entre pages (View Transitions API) : fondu + léger glissement. */
+::view-transition-old(root) { animation: vt-out 220ms var(--ease-out) both; }
+::view-transition-new(root) { animation: vt-in 220ms var(--ease-out) both; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+  button:hover:not(:disabled), .btn-primary:hover:not(:disabled) { transform: none; }
 }
 
 /* Message de confirmation (couleur de succès du thème, contraste AA). */

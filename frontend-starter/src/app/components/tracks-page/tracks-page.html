@@ -75,7 +75,7 @@
             </td>
             <td>
               <div class="title-cell">
-                <span class="thumb"><app-icon name="wave" [size]="20" /></span>
+                <app-cover [seed]="track.id" [size]="44" [glow]="current" [playing]="current && player.isPlaying()" />
                 <div class="title-text">
                   <b class="track-title">{{ track.title }}</b>
                   <small class="muted">{{ track.originalName }} · {{ formatSize(track.size) }}</small>

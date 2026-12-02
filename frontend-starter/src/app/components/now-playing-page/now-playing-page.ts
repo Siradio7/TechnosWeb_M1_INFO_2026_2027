@@ -8,6 +8,7 @@ import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { EFFECT_REGISTRY } from '../../shared/audio/effects/effect-registry';
 import { EQ_PRESETS } from '../../shared/audio/effects/equalizer-bands';
 import { IconComponent } from '../../shared/components/icon/icon';
+import { CoverComponent } from '../../shared/components/cover/cover';
 import { VisualizerComponent } from '../visualizer/visualizer';
 import { MilkdropComponent } from '../milkdrop/milkdrop';
 import { WaveformComponent } from '../waveform/waveform';
@@ -28,7 +29,7 @@ function readVisualMode(): VisualMode {
 /** Vue plein écran « En cours de lecture » : piste, effets actifs, visualiseur et file d'attente. */
 @Component({
   selector: 'app-now-playing-page',
-  imports: [RouterLink, IconComponent, VisualizerComponent, MilkdropComponent, WaveformComponent],
+  imports: [RouterLink, IconComponent, CoverComponent, VisualizerComponent, MilkdropComponent, WaveformComponent],
   templateUrl: './now-playing-page.html',
   styleUrl: './now-playing-page.css',
 })

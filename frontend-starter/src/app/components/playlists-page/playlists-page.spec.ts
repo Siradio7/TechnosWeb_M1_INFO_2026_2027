@@ -70,7 +70,7 @@ describe('PlaylistsPageComponent (F13)', () => {
         provideRouter([]),
         { provide: RECORD_STORE, useValue: store },
         { provide: AuthService, useValue: { currentUser } },
-        { provide: PlayerService, useValue: { currentTrack, playQueue } },
+        { provide: PlayerService, useValue: { currentTrack, isPlaying: signal(true), playQueue } },
         { provide: LibraryIndexService, useValue: lib },
         ...(extraProviders as never[]),
       ],

@@ -141,6 +141,33 @@ Une maquette validée (bibliothèque, vue « En cours de lecture » avec un pann
 - Chaque pédale a un voyant, 3 potentiomètres (`app-knob`, réglable par glisser ou au clavier, `role="slider"`) et un interrupteur. Sous la grille, un panneau affiche les réglages détaillés de la pédale sélectionnée.
 - *Tests :* le potentiomètre (valeurs, bornes, clavier, `aria-valuetext`), la courbe (calcul du tracé, clavier) et la sélection d'une pédale.
 
+### Refonte UX v2 (« effets partout »)
+
+Une seconde maquette a été validée (page « Améliorations UX (v2) ») :
+- sur ordinateur : un fond lumineux animé, des panneaux en verre dépoli, des lueurs, des animations au survol, des pochettes générées et un câble de signal animé dans le Studio ;
+- sur mobile : une barre d'onglets en bas, un mini-lecteur et un menu « ⋯ ».
+
+Toutes les animations respectent `prefers-reduced-motion`.
+
+**UX1. Effets globaux**
+- Un fond ambiant animé qui réagit aux basses, et des variables pour le verre dépoli, les lueurs et les dégradés.
+- Les transitions entre pages avec la View Transitions API (native), et des pochettes générées (`app-cover`).
+- Un système de notifications unifié, avec une action possible (par exemple « Lire »).
+
+**UX2. Mobile**
+- Une barre d'onglets en bas, un mini-lecteur et une vue « En cours de lecture » plein écran (Pochette / Visuels / File).
+- Des lignes de bibliothèque lisibles, et un menu « ⋯ » en panneau qui monte du bas.
+
+**UX3. Bibliothèque bureau v2**
+- « Écoutés récemment » (historique local), un clic sur la ligne pour lire, un tri et la durée des morceaux.
+- Le glisser-déposer de fichiers sur la page, avec une file d'imports.
+- Des barres d'égaliseur animées sur le morceau en cours, et une forme d'onde lumineuse comme barre de progression.
+
+**UX4. Studio en onglets**
+- Les onglets Ambiances, Égaliseur, Pédalier et Mes réglages.
+- Un interrupteur global « Effets activés » pour comparer avec et sans effets, et Annuler/Rétablir.
+- Des vu-mètres, un câble de signal animé et des pédales en relief.
+
 ### Phase 3 — Données sauvegardées dans le navigateur (IndexedDB)
 
 `frontend-starter/AGENTS.md` interdit de modifier `backend/`. Les presets et les playlists sont donc stockés dans le navigateur avec **IndexedDB**, une API native. Chaque enregistrement porte l'identifiant de l'utilisateur connecté, pour que plusieurs comptes puissent partager un même navigateur. Contrepartie : les données ne suivent pas le compte d'un appareil à l'autre. L'export et l'import en fichier JSON compensent en partie.

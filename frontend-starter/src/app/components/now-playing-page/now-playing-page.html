@@ -5,7 +5,7 @@
 
   @if (player.currentTrack(); as track) {
     <div class="hero">
-      <div class="art" aria-hidden="true"><app-icon name="wave" [size]="96" /></div>
+      <app-cover class="art" [seed]="track.id" [size]="240" [glow]="true" [playing]="player.isPlaying()" />
       <div class="meta">
         <h1>{{ track.title }}</h1>
         <p class="file">{{ track.originalName }} · {{ format(track) }}</p>
@@ -45,6 +45,7 @@
           <li [attr.aria-current]="i === player.currentIndex() ? 'true' : null" [class.current]="i === player.currentIndex()">
             <button type="button" (click)="player.playTrack(t)" [attr.aria-label]="'Lire ' + t.title">
               <span class="num" aria-hidden="true">{{ i + 1 }}</span>
+              <app-cover [seed]="t.id" [size]="32" [glow]="i === player.currentIndex()" />
               <span class="qtitle">{{ t.title }}</span>
             </button>
           </li>

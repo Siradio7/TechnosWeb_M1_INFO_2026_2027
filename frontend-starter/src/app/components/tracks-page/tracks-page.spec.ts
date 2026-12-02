@@ -1,9 +1,10 @@
+/// <reference types="node" />
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { of, throwError, Subject } from 'rxjs';
 import { HttpEvent, HttpEventType, HttpResponse } from '@angular/common/http';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { NotificationService } from '../../shared/services/notification.service';
 import { TracksPageComponent } from './tracks-page';
 import { TrackService } from '../../shared/services/track.service';
 import { PlayerService } from '../../shared/services/player.service';
@@ -30,6 +31,7 @@ describe('TracksPageComponent (F2)', () => {
   let trackService: { list: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; upload: ReturnType<typeof vi.fn> };
   let player: {
     currentTrack: ReturnType<typeof signal<Track | null>>;
+    isPlaying: ReturnType<typeof signal<boolean>>;
     playTrack: ReturnType<typeof vi.fn>;
     enqueue: ReturnType<typeof vi.fn>;
     removeFromQueue: ReturnType<typeof vi.fn>;
@@ -37,7 +39,7 @@ describe('TracksPageComponent (F2)', () => {
     shuffle: ReturnType<typeof signal<boolean>>;
     toggleShuffle: ReturnType<typeof vi.fn>;
   };
-  let snackBar: { open: ReturnType<typeof vi.fn> };
+  let notifier: { show: ReturnType<typeof vi.fn> };
   const items = [t('a'), t('b')];
   let confirmMock: ReturnType<typeof vi.fn>;
   const originalConfirm = window.confirm;
@@ -56,6 +58,7 @@ describe('TracksPageComponent (F2)', () => {
     };
     player = {
       currentTrack: signal<Track | null>(null),
+      isPlaying: signal(true),
       playTrack: vi.fn(),
       enqueue: vi.fn(),
       removeFromQueue: vi.fn(),
@@ -63,7 +66,7 @@ describe('TracksPageComponent (F2)', () => {
       shuffle: signal(false),
       toggleShuffle: vi.fn(),
     };
-    snackBar = { open: vi.fn() };
+    notifier = { show: vi.fn(() => 1) };
     vi.spyOn(console, 'debug').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     confirmMock = vi.fn(() => true);
@@ -73,7 +76,7 @@ describe('TracksPageComponent (F2)', () => {
       providers: [
         { provide: TrackService, useValue: trackService },
         { provide: PlayerService, useValue: player },
-        { provide: MatSnackBar, useValue: snackBar },
+        { provide: NotificationService, useValue: notifier },
       ],
     });
     fixture = TestBed.createComponent(TracksPageComponent);
@@ -156,6 +159,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
   let trackService: { list: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; upload: ReturnType<typeof vi.fn> };
   let player: {
     currentTrack: ReturnType<typeof signal<Track | null>>;
+    isPlaying: ReturnType<typeof signal<boolean>>;
     playTrack: ReturnType<typeof vi.fn>;
     enqueue: ReturnType<typeof vi.fn>;
     removeFromQueue: ReturnType<typeof vi.fn>;
@@ -163,7 +167,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
     shuffle: ReturnType<typeof signal<boolean>>;
     toggleShuffle: ReturnType<typeof vi.fn>;
   };
-  let snackBar: { open: ReturnType<typeof vi.fn> };
+  let notifier: { show: ReturnType<typeof vi.fn> };
   const originalConfirm = window.confirm;
 
   const lib = [
@@ -194,6 +198,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
     trackService = { list: vi.fn(list), delete: vi.fn(() => of(undefined)), upload: vi.fn() };
     player = {
       currentTrack: signal<Track | null>(null),
+      isPlaying: signal(true),
       playTrack: vi.fn(),
       enqueue: vi.fn(),
       removeFromQueue: vi.fn(),
@@ -201,13 +206,13 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       shuffle: signal(false),
       toggleShuffle: vi.fn(),
     };
-    snackBar = { open: vi.fn() };
+    notifier = { show: vi.fn(() => 1) };
     TestBed.configureTestingModule({
       imports: [TracksPageComponent],
       providers: [
         { provide: TrackService, useValue: trackService },
         { provide: PlayerService, useValue: player },
-        { provide: MatSnackBar, useValue: snackBar },
+        { provide: NotificationService, useValue: notifier },
       ],
     });
     fixture = TestBed.createComponent(TracksPageComponent);
@@ -436,7 +441,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       expect(btn('Supprimer Blues')!.disabled).toBe(false);
     });
 
-    it('supprimer le dernier élément d’une page > 1 revient à la page précédente avec un SnackBar', async () => {
+    it('supprimer le dernier élément d’une page > 1 revient à la page précédente avec une notification', async () => {
       await setup((page) => of(page === 1 ? resp(lib, 1, 2, 21) : resp([mk('z')], 2, 2, 21)));
       btn('Page suivante')!.click();
       await render();
@@ -445,7 +450,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       await render();
       expect(comp.page()).toBe(1);
       expect(trackService.list).toHaveBeenLastCalledWith(1, 20);
-      expect(snackBar.open).toHaveBeenCalled();
+      expect(notifier.show).toHaveBeenCalled();
       expect(player.removeFromQueue).toHaveBeenCalledWith('z');
     });
   });
@@ -518,7 +523,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       expect(isOpen()).toBe(true);
     });
 
-    it('progression 0–100 % puis fermeture automatique après succès (SnackBar + rechargement avant)', async () => {
+    it('progression 0–100 % puis fermeture automatique après succès (notification + rechargement avant)', async () => {
       await setup();
       const pending = new Subject<HttpEvent<Track>>();
       trackService.upload.mockReturnValue(pending);
@@ -533,7 +538,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       expect(el.querySelector('.progress-text b')?.textContent).toBe('50%');
       expect(isOpen()).toBe(true);
       const order: string[] = [];
-      snackBar.open.mockImplementation(() => order.push('snack'));
+      notifier.show.mockImplementation(() => order.push('notification'));
       trackService.list.mockImplementation(() => {
         order.push('load');
         return of(resp(lib));
@@ -545,7 +550,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       });
       pending.next(new HttpResponse({ body: mk('n', { title: 'Nouveau' }) }));
       await render();
-      expect(order).toEqual(['snack', 'load', 'close']);
+      expect(order).toEqual(['notification', 'load', 'close']);
       expect(isOpen()).toBe(false);
       expect(document.activeElement).toBe(importBtn);
     });
@@ -653,6 +658,102 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
     });
   });
 
+  describe('notifications (UX1)', () => {
+    const upload = async (body: Track) => {
+      const pending = new Subject<HttpEvent<Track>>();
+      trackService.upload.mockReturnValue(pending);
+      btnText('Importer')!.click();
+      await pickFile();
+      btnText('Envoyer le morceau')!.click();
+      await render();
+      pending.next(new HttpResponse({ body }));
+      await render();
+    };
+
+    it('import réussi : notification de succès avec l’action « Lire » qui lance le morceau importé', async () => {
+      await setup();
+      const imported = mk('n', { title: 'Nouveau' });
+      await upload(imported);
+      expect(notifier.show).toHaveBeenCalledTimes(1);
+      const opts = notifier.show.mock.calls[0][0];
+      expect(opts.kind).toBe('success');
+      expect(opts.message).toContain('Nouveau');
+      expect(opts.action?.label).toBe('Lire');
+      expect(player.playTrack).not.toHaveBeenCalled();
+      opts.action.run();
+      expect(player.playTrack).toHaveBeenCalledWith(imported);
+    });
+
+    it('échec d’import : notification d’erreur avec le message du serveur', async () => {
+      await setup();
+      trackService.upload.mockReturnValue(throwError(() => ({ error: { message: 'Trop gros' } })));
+      btnText('Importer')!.click();
+      await pickFile();
+      btnText('Envoyer le morceau')!.click();
+      await render();
+      expect(notifier.show).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message: 'Trop gros' }));
+    });
+
+    it('suppression : succès → notification de succès ; 404 et autre erreur → notification d’erreur', async () => {
+      await setup();
+      btn('Supprimer Été indien')!.click();
+      await render();
+      expect(notifier.show).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'success' }));
+      trackService.delete.mockReturnValue(throwError(() => ({ status: 404 })));
+      btn('Supprimer Blues')!.click();
+      await render();
+      expect(notifier.show).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'error' }));
+      trackService.delete.mockReturnValue(throwError(() => ({ status: 500, error: { message: 'Panne' } })));
+      btn('Supprimer Café noir')!.click();
+      await render();
+      expect(notifier.show).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'error', message: 'Panne' }));
+    });
+
+    it('avec le vrai NotificationService : l’action « Lire » joue le morceau puis la notification se ferme', async () => {
+      await setup();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [TracksPageComponent],
+        providers: [
+          { provide: TrackService, useValue: trackService },
+          { provide: PlayerService, useValue: player },
+        ],
+      });
+      fixture = TestBed.createComponent(TracksPageComponent);
+      comp = fixture.componentInstance;
+      el = fixture.nativeElement;
+      await render();
+      const real = TestBed.inject(NotificationService);
+      const imported = mk('n', { title: 'Nouveau' });
+      await upload(imported);
+      const [n] = real.notifications();
+      expect(n.action?.label).toBe('Lire');
+      n.action!.run();
+      expect(player.playTrack).toHaveBeenCalledWith(imported);
+      real.dismiss(n.id);
+      expect(real.notifications()).toEqual([]);
+    });
+  });
+
+  describe('pochettes (UX1)', () => {
+    it('chaque ligne affiche une pochette app-cover décorative dérivée de l’id', async () => {
+      await setup();
+      const covers = rows().map((r) => r.querySelector('app-cover'));
+      expect(covers.every((c) => c !== null)).toBe(true);
+      expect(covers.every((c) => c!.getAttribute('aria-hidden') === 'true')).toBe(true);
+      expect(covers[0]!.getAttribute('style')).not.toBe(covers[1]!.getAttribute('style'));
+    });
+
+    it('non-régression : la pochette du morceau en cours ne doit pas être « playing » quand la lecture est en pause', async () => {
+      await setup();
+      (player as unknown as { isPlaying: ReturnType<typeof signal<boolean>> }).isPlaying = signal(false);
+      player.currentTrack.set(lib[0]);
+      await render();
+      const cover = rows()[0].querySelector('app-cover')!;
+      expect(cover.classList.contains('playing')).toBe(false);
+    });
+  });
+
   describe('robustesse', () => {
     it('[défaut] un envoi en cours ne déclenche plus d’effet après destruction du composant', async () => {
       await setup();
@@ -666,7 +767,7 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       trackService.list.mockClear();
       pending.next(new HttpResponse({ body: mk('n') }));
       expect(trackService.list).not.toHaveBeenCalled();
-      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(notifier.show).not.toHaveBeenCalled();
     });
   });
 });
@@ -680,8 +781,8 @@ describe('TracksPage CSS (UI2)', () => {
       imports: [TracksPageComponent],
       providers: [
         { provide: TrackService, useValue: { list: () => of({ items: [], page: 1, limit: 20, total: 0, pages: 1 }) } },
-        { provide: PlayerService, useValue: { currentTrack: signal(null), shuffle: signal(false) } },
-        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: PlayerService, useValue: { currentTrack: signal(null), isPlaying: signal(false), shuffle: signal(false) } },
+        { provide: NotificationService, useValue: { show: vi.fn() } },
       ],
     });
     TestBed.createComponent(TracksPageComponent).detectChanges();
@@ -757,9 +858,9 @@ describe('TracksPageComponent (F13 playlists)', () => {
         { provide: TrackService, useValue: trackService },
         {
           provide: PlayerService,
-          useValue: { currentTrack: signal(null), shuffle: signal(false), removeFromQueue: vi.fn(), playTrack: vi.fn(), enqueue: vi.fn() },
+          useValue: { currentTrack: signal(null), isPlaying: signal(false), shuffle: signal(false), removeFromQueue: vi.fn(), playTrack: vi.fn(), enqueue: vi.fn() },
         },
-        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: NotificationService, useValue: { show: vi.fn() } },
         { provide: RECORD_STORE, useValue: store },
         { provide: AuthService, useValue: { currentUser } },
       ],
@@ -962,5 +1063,25 @@ describe('TracksPageComponent (F13 playlists)', () => {
     fixture.destroy();
     vi.advanceTimersByTime(1300);
     expect(close).not.toHaveBeenCalled();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* UX1 — garde-fou : plus aucune dépendance à MatSnackBar              */
+describe('garde-fou UX1 : MatSnackBar retiré du code de production', () => {
+  it('aucun fichier source (hors spec) n’importe MatSnackBar ni @angular/material/snack-bar', async () => {
+    const { readFileSync, readdirSync, statSync } = await import('node:fs');
+    const { join, relative } = await import('node:path');
+    const root = join(process.cwd(), 'src');
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((x) => {
+        const p = join(d, x);
+        return statSync(p).isDirectory() ? walk(p) : [p];
+      });
+    const offenders = walk(root)
+      .filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts'))
+      .filter((p) => /MatSnackBar|snack-bar/.test(readFileSync(p, 'utf8')))
+      .map((p) => relative(root, p));
+    expect(offenders).toEqual([]);
   });
 });

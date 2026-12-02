@@ -2,6 +2,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/d
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/components/icon/icon';
+import { CoverComponent } from '../../shared/components/cover/cover';
 import { Track } from '../../shared/models/track.model';
 import { LibraryIndexService } from '../../shared/playlists/library-index.service';
 import { PLAYLIST_NAME_MAX, Playlist, PlaylistTrack } from '../../shared/playlists/playlist';
@@ -14,7 +15,7 @@ function errorText(e: unknown, fallback: string): string {
 
 /** Page « Playlists » : créer, renommer, supprimer, ordonner et lire des playlists. */
 @Component({
-  imports: [IconComponent, RouterLink, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [IconComponent, CoverComponent, RouterLink, CdkDropList, CdkDrag, CdkDragHandle],
   templateUrl: './playlists-page.html',
   styleUrl: './playlists-page.css',
 })
