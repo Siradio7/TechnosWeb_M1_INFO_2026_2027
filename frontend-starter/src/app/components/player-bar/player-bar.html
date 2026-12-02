@@ -52,6 +52,24 @@
 
       <div class="position">
         <span aria-hidden="true">{{ formatTime(player.currentTime()) }}</span>
+        <div class="seek" [class.has-wave]="waveBars().length > 0">
+        @if (waveBars().length) {
+          <svg class="wave" [attr.viewBox]="'0 0 ' + waveBars().length + ' 100'" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <defs>
+              <clipPath id="player-wave-played"><rect x="0" y="0" height="100" [attr.width]="progress() * waveBars().length" /></clipPath>
+            </defs>
+            <g class="wave-rest">
+              @for (h of waveBars(); track $index) {
+                <rect [attr.x]="$index + 0.2" [attr.y]="50 - h * 50" [attr.width]="waveBarWidth" [attr.height]="h * 100" rx="0.3" />
+              }
+            </g>
+            <g class="wave-played" clip-path="url(#player-wave-played)">
+              @for (h of waveBars(); track $index) {
+                <rect [attr.x]="$index + 0.2" [attr.y]="50 - h * 50" [attr.width]="waveBarWidth" [attr.height]="h * 100" rx="0.3" />
+              }
+            </g>
+          </svg>
+        }
         <input
           type="range"
           min="0"
@@ -61,6 +79,7 @@
           (change)="onSeek($event)"
           aria-label="Position de lecture"
           [attr.aria-valuetext]="formatTime(player.currentTime()) + ' sur ' + formatTime(player.duration())" />
+        </div>
         <span aria-hidden="true">{{ formatTime(player.duration()) }}</span>
         @if (player.playbackRate() !== 1) {
           <button

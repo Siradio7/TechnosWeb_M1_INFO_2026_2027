@@ -9,6 +9,11 @@ import { CoverComponent } from '../../shared/components/cover/cover';
 import { formatTime } from './format-time';
 import { repeatLabel } from './repeat-label';
 import { formatRate } from '../../shared/audio/format-rate';
+import { WaveformService } from '../../shared/audio/waveform/waveform.service';
+import { downsamplePeaks } from '../../shared/library/waveform-bars';
+
+/** Nombre de barres de la forme d'onde de progression. */
+const WAVE_BARS = 120;
 
 /** Barre de lecture fixe en bas de l'écran (contrôles du lecteur global). */
 @Component({
@@ -23,6 +28,17 @@ export class PlayerBarComponent {
   readonly fxPanel = inject(FxPanelService);
   private readonly activeEffects = inject(ActiveEffectsService);
   readonly formatTime = formatTime;
+  private readonly waveform = inject(WaveformService);
+
+  /** Barres de la forme d'onde (F14) du morceau en cours ; vide si indisponible (repli sur la barre simple). */
+  readonly waveBars = computed(() => downsamplePeaks(this.waveform.peaks(), WAVE_BARS));
+  /** Largeur d'une barre dans le repère SVG (0..WAVE_BARS). */
+  readonly waveBarWidth = 0.6;
+  /** Fraction lue (0..1). */
+  readonly progress = computed(() => {
+    const d = this.player.duration();
+    return d > 0 ? Math.min(1, Math.max(0, this.player.currentTime() / d)) : 0;
+  });
 
   /** Volume mémorisé avant la coupure du son. */
   private readonly volumeBeforeMute = signal(0.8);

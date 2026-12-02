@@ -1,4 +1,12 @@
-<section class="library" [class.mobile]="breakpoint.isMobile()">
+<section class="library" [class.mobile]="breakpoint.isMobile()" [class.dragging]="dragActive()"
+  (dragenter)="onDragEnter($event)" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+  @if (dragActive()) {
+    <div class="drop-zone glass" aria-hidden="true">
+      <app-icon name="plus" [size]="36" />
+      <p>Déposez vos fichiers audio pour les importer</p>
+      <small>MP3, WAV, OGG, M4A — 25 Mo max.</small>
+    </div>
+  }
   <!-- En-tête de page -->
   <header class="page-head">
     <div>
@@ -12,6 +20,16 @@
         <app-icon name="search" [size]="18" />
         <input #searchInput type="search" [value]="query()" (input)="onSearch($event)" placeholder="Rechercher" />
       </label>
+      @if (!breakpoint.isMobile()) {
+        <label class="sort">
+          <span class="sr-only">Trier les morceaux</span>
+          <select [value]="sort()" (change)="onSort($event)">
+            @for (o of sortOptions; track o.value) {
+              <option [value]="o.value" [selected]="o.value === sort()">{{ o.label }}</option>
+            }
+          </select>
+        </label>
+      }
       @if (pages() <= 1 && !query()) {
         <button type="button" class="btn-secondary refresh" (click)="load()" [disabled]="loading()">Actualiser</button>
       }
@@ -20,6 +38,46 @@
       </button>
     </div>
   </header>
+
+  @if (!breakpoint.isMobile() && history.tracks().length) {
+    <section class="recent" aria-labelledby="recent-title">
+      <h2 id="recent-title" class="section-label">Écoutés récemment</h2>
+      <ul class="recent-list">
+        @for (r of history.tracks(); track r.id) {
+          <li>
+            <button type="button" class="recent-card glass" (click)="playRecent(r)" [attr.aria-label]="'Lire ' + r.title + ' (écouté récemment)'">
+              <app-cover [seed]="r.id" [size]="96" [glow]="player.currentTrack()?.id === r.id" />
+              <span class="recent-title">{{ r.title }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (!breakpoint.isMobile() && imports.items().length) {
+    <section class="import-queue glass" aria-labelledby="import-queue-title">
+      <div class="import-head">
+        <h2 id="import-queue-title" class="section-label">Imports</h2>
+        @if (!imports.busy()) {
+          <button type="button" class="btn-secondary" (click)="imports.clearFinished()">Effacer la liste</button>
+        }
+      </div>
+      <ul aria-live="polite">
+        @for (item of imports.items(); track item.id) {
+          <li class="import-item" [attr.data-status]="item.status">
+            <span class="import-name">{{ item.name }}</span>
+            <span class="import-status">
+              {{ importStatusLabels[item.status] }}@if (item.status === 'uploading') { ({{ item.progress }} %) }@if (item.error) { — {{ item.error }} }
+            </span>
+            @if (item.status === 'uploading') {
+              <span class="import-bar" aria-hidden="true"><span [style.width.%]="item.progress"></span></span>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
 
   <div class="play-actions">
     <button type="button" class="btn-play-all" (click)="playAll()" [disabled]="filteredTracks().length === 0" aria-label="Tout lire">
@@ -78,16 +136,21 @@
           <th scope="col">Titre</th>
           <th scope="col" class="col-format">Format</th>
           <th scope="col" class="col-date">Ajouté le</th>
+          <th scope="col" class="col-duration">Durée</th>
           <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         @for (track of filteredTracks(); track track.id; let i = $index) {
           @let current = player.currentTrack()?.id === track.id;
-          <tr class="track-item" [class.active]="current" [attr.aria-current]="current ? 'true' : null">
+          <tr class="track-item" [class.active]="current" [attr.aria-current]="current ? 'true' : null"
+            tabindex="0" (click)="playRow(track)" (keydown.enter)="onRowKey(track, $event)" (keydown.space)="onRowKey(track, $event)">
             <td class="col-num">
               @if (current) {
-                <span class="now"><app-icon name="wave" [size]="18" /><span class="sr-only">En cours de lecture</span></span>
+                <span class="now">
+                  <span class="eq" [class.paused]="!player.isPlaying()" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <span class="sr-only">En cours de lecture</span>
+                </span>
               } @else {
                 {{ rowNumber(track) }}
               }
@@ -103,8 +166,12 @@
             </td>
             <td class="col-format"><span class="badge">{{ formatMime(track.mimeType, track.originalName) }}</span></td>
             <td class="col-date muted">{{ formatDate(track.createdAt) }}</td>
+            <td class="col-duration muted">
+              @let d = durations.durations()[track.id];
+              @if (d) { {{ formatDuration(d) }} } @else { <span aria-hidden="true">—</span><span class="sr-only">Durée inconnue</span> }
+            </td>
             <td class="col-actions">
-              <div class="row-actions">
+              <div class="row-actions" (click)="$event.stopPropagation()">
                 <button type="button" class="btn-icon" (click)="player.playTrack(track)" [attr.aria-label]="'Lire ' + track.title">
                   <app-icon name="play" />
                 </button>

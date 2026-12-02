@@ -2,7 +2,7 @@ import { inject, InjectionToken } from '@angular/core';
 import { IndexedDbService } from './indexed-db.service';
 
 /** Nom d'un magasin d'enregistrements. */
-export type StoreName = 'presets' | 'playlists';
+export type StoreName = 'presets' | 'playlists' | 'history';
 
 /** Dépôt générique d'enregistrements possédés par un utilisateur (clé `id`, index `ownerId`). */
 export interface RecordStore {

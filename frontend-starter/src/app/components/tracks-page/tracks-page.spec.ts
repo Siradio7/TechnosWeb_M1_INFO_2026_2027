@@ -91,6 +91,46 @@ describe('TracksPageComponent (F2)', () => {
     window.confirm = originalConfirm;
   });
 
+  it('UX3 : un clic sur la ligne lance la lecture, pas un clic sur un bouton de la ligne', () => {
+    const rows = el.querySelectorAll<HTMLTableRowElement>('tr.track-item');
+    rows[0].click();
+    expect(player.playTrack).toHaveBeenCalledWith(items[0]);
+    player.playTrack.mockClear();
+    btn('Ajouter Titre a à la file').click();
+    expect(player.playTrack).not.toHaveBeenCalled();
+  });
+
+  it('UX3 : Entrée sur la ligne lance la lecture', () => {
+    const row = el.querySelectorAll<HTMLTableRowElement>('tr.track-item')[1];
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(player.playTrack).toHaveBeenCalledWith(items[1]);
+  });
+
+  it('UX3 : durée inconnue affichée « — » et égaliseur sur le morceau courant', async () => {
+    expect(el.querySelector('td.col-duration')?.textContent).toContain('—');
+    player.currentTrack.set(items[0]);
+    await render();
+    expect(el.querySelector('tr.active .eq')).not.toBeNull();
+    player.isPlaying.set(false);
+    await render();
+    expect(el.querySelector('tr.active .eq.paused')).not.toBeNull();
+  });
+
+  it('UX3 : le tri par titre est mémorisé', async () => {
+    const select = el.querySelector('.sort select') as HTMLSelectElement;
+    select.value = 'title';
+    select.dispatchEvent(new Event('change'));
+    await render();
+    expect(localStorage.getItem('sillon.librarySort')).toBe('title');
+    localStorage.removeItem('sillon.librarySort');
+  });
+
+  it('UX3 : un fichier non audio déposé est refusé avec un message', () => {
+    fixture.componentInstance.dropFiles([new File(['x'], 'image.png', { type: 'image/png' })]);
+    expect(notifier.show).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error' }));
+    expect(trackService.upload).not.toHaveBeenCalled();
+  });
+
   it('« Lire » appelle player.playTrack avec la piste', () => {
     btn('Lire Titre b').click();
     expect(player.playTrack).toHaveBeenCalledWith(items[1]);
@@ -377,8 +417,8 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       expect(table.querySelector('caption')?.classList.contains('sr-only')).toBe(true);
       const ths = Array.from(table.querySelectorAll('thead th'));
       expect(ths.every((th) => th.getAttribute('scope') === 'col')).toBe(true);
-      expect(ths.map((th) => th.textContent?.trim())).toEqual(['#', 'Titre', 'Format', 'Ajouté le', 'Actions']);
-      expect(ths[4].querySelector('.sr-only')?.textContent).toBe('Actions');
+      expect(ths.map((th) => th.textContent?.trim())).toEqual(['#', 'Titre', 'Format', 'Ajouté le', 'Durée', 'Actions']);
+      expect(ths[5].querySelector('.sr-only')?.textContent).toBe('Actions');
     });
 
     it('numérote les lignes (page−1)×20+index+1 sur la page 2', async () => {
@@ -400,13 +440,13 @@ describe('TracksPageComponent (UI2 bibliothèque)', () => {
       expect(rows()[2].querySelector('.col-format')?.textContent?.trim()).toBe('OGG');
     });
 
-    it('piste en cours : icône + « En cours de lecture » sr-only et aria-current', async () => {
+    it('piste en cours : égaliseur + « En cours de lecture » sr-only et aria-current', async () => {
       await setup();
       player.currentTrack.set(lib[1]);
       await render();
       const cell = rows()[1].querySelector('.col-num')!;
       expect(cell.querySelector('.sr-only')?.textContent).toBe('En cours de lecture');
-      expect(cell.querySelector('app-icon')).not.toBeNull();
+      expect(cell.querySelector('.eq')).not.toBeNull();
       expect(cell.textContent).not.toContain('2');
       expect(rows()[1].getAttribute('aria-current')).toBe('true');
       expect(rows()[0].hasAttribute('aria-current')).toBe(false);

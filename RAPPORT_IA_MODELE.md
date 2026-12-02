@@ -748,3 +748,31 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - L'en-tête de la bibliothèque débordait (page de 434 px de large). Le navigateur dézoomait alors, ce qui faisait disparaître le mini-lecteur et les onglets. L'en-tête passe en colonne, la recherche et le bouton d'import partagent la ligne, « Actualiser » est masqué en mobile, et `overflow-x: clip` sert de garde-fou.
   - Dans la vue « En cours », les commandes de lecture tombaient sous la barre d'onglets. La pochette est maintenant bornée à 26 % de la hauteur d'écran, et les espacements ont été resserrés : la pochette, le titre, la forme d'onde, les commandes et le volume tiennent sans défiler.
 * **Vérifications :** 112 tests ajoutés. Frontend : 1992 tests sur 1992 réussis, et `ng build` réussit. Vérifié dans le navigateur en 375 × 812 : la liste, la feuille d'actions, le mini-lecteur, les onglets et la vue « En cours ».
+
+## UX3 — Bibliothèque bureau v2
+
+* **Modifications apportées (vue bureau, au-dessus de 720 px ; le mobile n'est pas touché) :**
+  - `shared/library/play-history(.service).ts` : « Écoutés récemment ». L'historique (8 entrées au plus, la plus récente d'abord, sans doublon) est conservé par utilisateur dans IndexedDB, dans un nouveau magasin `history` : la base `sillon` passe en version 2, et les presets et playlists sont conservés.
+  - `shared/library/sort-tracks.ts` : tri par ajout récent, par titre de A à Z (accents ignorés, numéros dans l'ordre naturel) ou par taille. Le choix est mémorisé dans localStorage.
+  - `shared/library/track-duration(s).ts` : la durée est retenue une fois le morceau lu, avec un cache borné dans localStorage ; aucun fichier n'est téléchargé juste pour connaître sa durée.
+  - `shared/library/import-queue.service.ts` et `audio-file.ts` : glisser-déposer de fichiers avec une file d'imports (un fichier à la fois, progression, états en attente, en cours, terminé ou erreur) et une validation commune avec la fenêtre d'import.
+  - `components/tracks-page/` :
+    - un clic, Entrée ou Espace sur une ligne lance la lecture, sans que les boutons de la ligne la déclenchent ;
+    - une rangée de cartes en verre « Écoutés récemment », une colonne Durée, une zone de dépôt en surbrillance et la file d'imports annoncée en `aria-live` ;
+    - sur le morceau en cours, des barres d'égaliseur animées en CSS (figées en pause, statiques sous `prefers-reduced-motion`).
+  - `components/player-bar/` : la progression devient une forme d'onde SVG lumineuse (données F14), avec un repli sur la barre simple. Le curseur natif accessible est conservé.
+* **Défauts trouvés par le sous-agent de test (11), puis corrigés :**
+  - À la déconnexion, la file d'imports n'était pas vidée : les fichiers en attente partaient avec le compte suivant. La file suit maintenant le compte connecté et abandonne l'envoi en cours.
+  - Un envoi terminé sans réponse, ou un écouteur en erreur, bloquait la file pour toujours. Ces deux cas sont maintenant gérés (`complete`, `try/finally`).
+  - Après un échec de lecture de l'historique, une écoute écrasait l'historique stocké : rien n'est plus écrit tant que le chargement n'a pas réussi. Une écoute suivie d'une déconnexion immédiate était perdue : l'historique est maintenant copié au moment de l'écoute.
+  - L'historique stocké n'était pas nettoyé au chargement (plus de 8 entrées, doublons, entrées corrompues).
+  - Un morceau supprimé restait dans « Écoutés récemment ».
+  - La touche Espace ne lançait pas la lecture d'une ligne.
+  - Le tri « Titre » mettait « Piste 10 » avant « Piste 2 ».
+  - Une valeur NaN produisait une barre SVG invalide.
+* **Corrigés aussi, sur les remarques du testeur :**
+  - Un fichier lâché hors de la zone de dépôt faisait quitter l'application.
+  - Un dépôt de nombreux fichiers refusés produisait une pile de notifications : au-delà de 3 refus, un seul message récapitulatif s'affiche.
+  - Un test du testeur attendait à tort `busy` faux alors que le fichier suivant venait de partir. Il a été corrigé.
+* **Limite connue :** le tri s'applique à la page affichée, puisque la pagination est faite côté serveur.
+* **Vérifications :** 131 tests ajoutés. Frontend : 2123 tests sur 2123 réussis, et `ng build` réussit. Vérifié dans le navigateur en vue bureau : un clic sur une ligne lance la lecture, l'égaliseur apparaît sur la ligne en cours, la carte « Écoutés récemment » s'affiche, la durée (5:20) est connue après la lecture, et la forme d'onde dans la barre de lecture compte 241 éléments SVG.

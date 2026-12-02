@@ -11,6 +11,13 @@ import { NotificationService } from '../../shared/services/notification.service'
 import { BreakpointService } from '../../shared/services/breakpoint.service';
 import { PlaylistService } from '../../shared/playlists/playlist.service';
 import { PLAYLIST_NAME_MAX, Playlist } from '../../shared/playlists/playlist';
+import { validateAudioFile } from '../../shared/library/audio-file';
+import { PlayHistoryService } from '../../shared/library/play-history.service';
+import { HistoryTrack } from '../../shared/library/play-history';
+import { TrackDurationService } from '../../shared/library/track-duration.service';
+import { formatDuration } from '../../shared/library/track-durations';
+import { IMPORT_STATUS_LABELS, ImportQueueService } from '../../shared/library/import-queue.service';
+import { TRACK_SORTS, TrackSort, isTrackSort, loadTrackSort, saveTrackSort, sortTracks } from '../../shared/library/sort-tracks';
 
 // Nombre de pistes demandées par page (maximum accepté par le backend)
 const PAGE_SIZE = 20;
@@ -19,22 +26,6 @@ const PAGE_SIZE = 20;
 function normalize(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
-
-// Types MIME audio autorisés par le backend
-const ALLOWED_MIME_TYPES = new Set([
-  'audio/mpeg',
-  'audio/wav',
-  'audio/x-wav',
-  'audio/ogg',
-  'audio/mp4',
-  'audio/x-m4a',
-]);
-
-// Extensions de secours si le navigateur rapporte un type MIME générique
-const ALLOWED_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.mp4']);
-
-// Taille maximale autorisée : 25 Mo (25 * 1024 * 1024 octets)
-const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
 /**
  * Composant de gestion de la bibliothèque audio :
@@ -47,6 +38,7 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024;
   imports: [ReactiveFormsModule, IconComponent, CoverComponent],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
+  host: { '(window:dragover)': 'onWindowDrag($event)', '(window:drop)': 'onWindowDrag($event)' },
 })
 export class TracksPageComponent {
   private readonly service = inject(TrackService);
@@ -73,11 +65,18 @@ export class TracksPageComponent {
 
   /** Texte de recherche locale (filtre la page courante). */
   readonly query = signal('');
+  /** Tri de la liste (vue bureau), mémorisé dans localStorage. */
+  readonly sort = signal<TrackSort>(loadTrackSort());
+  readonly sortOptions = TRACK_SORTS;
+  /** Pistes de la page triées (le tri ne s'applique qu'à la vue bureau). */
+  readonly sortedTracks = computed(() =>
+    this.breakpoint.isMobile() ? this.tracks() : sortTracks(this.tracks(), this.sort()),
+  );
   /** Pistes de la page courante filtrées par titre ou nom de fichier. */
   readonly filteredTracks = computed(() => {
     const q = normalize(this.query().trim());
-    if (!q) return this.tracks();
-    return this.tracks().filter(
+    if (!q) return this.sortedTracks();
+    return this.sortedTracks().filter(
       (t) => normalize(t.title).includes(q) || normalize(t.originalName).includes(q),
     );
   });
@@ -118,8 +117,28 @@ export class TracksPageComponent {
   readonly uploadError = signal('');
   readonly uploadSuccess = signal('');
 
+  /** « Écoutés récemment », durées connues et file d'imports par glisser-déposer. */
+  readonly history = inject(PlayHistoryService);
+  readonly durations = inject(TrackDurationService);
+  readonly imports = inject(ImportQueueService);
+  readonly importStatusLabels = IMPORT_STATUS_LABELS;
+  readonly formatDuration = formatDuration;
+  /** Vrai pendant le survol de la page par des fichiers glissés. */
+  readonly dragActive = signal(false);
+  private dragDepth = 0;
+
   constructor() {
     this.load();
+    const unsubscribe = this.imports.onImported((track) => {
+      this.notifications.show({
+        message: `Piste "${track.title}" ajoutée avec succès`,
+        kind: 'success',
+        action: { label: 'Lire', run: () => this.player.playTrack(track) },
+      });
+      this.page.set(1);
+      this.load();
+    });
+    this.destroyRef.onDestroy(unsubscribe);
     this.destroyRef.onDestroy(() => this.clearPlaylistCloseTimer());
     // Retour en affichage bureau (rotation, fenêtre agrandie) : le panneau d'actions mobile n'a plus de sens.
     effect(() => {
@@ -142,26 +161,9 @@ export class TracksPageComponent {
       return;
     }
 
-    // Contrôle de la taille
-    if (selected.size > MAX_FILE_SIZE) {
-      const sizeMo = (selected.size / (1024 * 1024)).toFixed(1);
-      this.uploadError.set(
-        `Fichier trop volumineux (${sizeMo} Mo). La taille maximale autorisée est de 25 Mo.`,
-      );
-      this.file = undefined;
-      input.value = '';
-      return;
-    }
-
-    // Contrôle du format
-    const ext = selected.name.slice(selected.name.lastIndexOf('.')).toLowerCase();
-    const isMimeValid = ALLOWED_MIME_TYPES.has(selected.type);
-    const isExtValid = ALLOWED_EXTENSIONS.has(ext);
-
-    if (!isMimeValid && !isExtValid) {
-      this.uploadError.set(
-        'Format de fichier non accepté. Veuillez choisir un fichier MP3, WAV, OGG ou M4A.',
-      );
+    const invalid = validateAudioFile(selected);
+    if (invalid) {
+      this.uploadError.set(invalid);
       this.file = undefined;
       input.value = '';
       return;
@@ -277,6 +279,7 @@ export class TracksPageComponent {
         // Retire la piste de la file du lecteur (arrête la lecture si elle était en cours)
         this.player.removeFromQueue(track.id);
         this.removeFromPlaylists(track.id);
+        void this.history.remove(track.id);
 
         // Notification de succès
         this.notifications.show({ message: `Piste "${track.title}" supprimée avec succès`, kind: 'success' });
@@ -295,6 +298,7 @@ export class TracksPageComponent {
           this.notifications.show({ message: `Cette piste n'existe plus ou a déjà été supprimée.`, kind: 'error' });
           this.player.removeFromQueue(track.id);
           this.removeFromPlaylists(track.id);
+          void this.history.remove(track.id);
           // Actualise la liste pour retirer la piste orpheline de l'affichage
           this.load();
         } else {
@@ -333,7 +337,84 @@ export class TracksPageComponent {
 
   /** Position d'une piste dans la page (et non dans la liste filtrée), pour une numérotation stable. */
   rowNumber(track: Track): number {
-    return (this.page() - 1) * PAGE_SIZE + this.tracks().indexOf(track) + 1;
+    return (this.page() - 1) * PAGE_SIZE + this.sortedTracks().indexOf(track) + 1;
+  }
+
+  /** Change le tri de la liste et le mémorise. */
+  onSort(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (!isTrackSort(value)) return;
+    this.sort.set(value);
+    saveTrackSort(value);
+  }
+
+  /** Clic sur une ligne : lecture (les boutons de la ligne arrêtent la propagation). */
+  playRow(track: Track): void {
+    this.player.playTrack(track);
+  }
+
+  /** Entrée ou Espace sur la ligne elle-même (pas sur un bouton qu'elle contient) : lecture. */
+  onRowKey(track: Track, event: Event): void {
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    this.player.playTrack(track);
+  }
+
+  /** Lit un morceau de l'historique. */
+  playRecent(track: HistoryTrack): void {
+    this.player.playTrack(track);
+  }
+
+  private hasFiles(event: DragEvent): boolean {
+    return !!event.dataTransfer && Array.from(event.dataTransfer.types ?? []).includes('Files');
+  }
+
+  onDragEnter(event: DragEvent): void {
+    if (this.breakpoint.isMobile() || !this.hasFiles(event)) return;
+    event.preventDefault();
+    this.dragDepth++;
+    this.dragActive.set(true);
+  }
+
+  onDragOver(event: DragEvent): void {
+    if (this.breakpoint.isMobile() || !this.hasFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  }
+
+  onDragLeave(event: DragEvent): void {
+    if (!this.dragActive()) return;
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    if (this.dragDepth === 0) this.dragActive.set(false);
+  }
+
+  /** Dépôt de fichiers : les fichiers audio rejoignent la file d'imports, les autres sont refusés. */
+  onDrop(event: DragEvent): void {
+    if (this.breakpoint.isMobile() || !this.hasFiles(event)) return;
+    event.preventDefault();
+    this.dragDepth = 0;
+    this.dragActive.set(false);
+    this.dropFiles(Array.from(event.dataTransfer?.files ?? []));
+  }
+
+  dropFiles(files: File[]): void {
+    const rejected = this.imports.add(files);
+    // Beaucoup de refus : un seul message récapitulatif plutôt qu'une pile de notifications.
+    if (rejected.length > 3) {
+      this.notifications.show({ message: `${rejected.length} fichiers refusés (formats acceptés : MP3, WAV, OGG, M4A ; 25 Mo au plus).`, kind: 'error' });
+      return;
+    }
+    for (const message of rejected) {
+      this.notifications.show({ message, kind: 'error' });
+    }
+  }
+
+  /** Fichier lâché hors de la zone de dépôt (en-tête, barre de lecture…) : le navigateur ne doit pas l'ouvrir et quitter l'app. */
+  onWindowDrag(event: DragEvent): void {
+    if (this.breakpoint.isMobile() || !this.hasFiles(event)) return;
+    event.preventDefault();
+    const inside = event.target instanceof Node && this.host.nativeElement.contains(event.target);
+    if (event.type === 'dragover' && event.dataTransfer && !inside) event.dataTransfer.dropEffect = 'none';
   }
 
   openUpload(): void {

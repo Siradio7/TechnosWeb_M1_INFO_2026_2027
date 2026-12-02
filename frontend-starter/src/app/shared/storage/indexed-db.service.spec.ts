@@ -257,13 +257,13 @@ describe('IndexedDbService (faux IndexedDB)', () => {
       service.getAllByOwner('playlists', 'u1'),
     ]);
     await service.put('presets', { id: 'a', ownerId: 'u1' });
-    expect(factory.opens).toEqual([{ name: 'sillon', version: 1 }]);
+    expect(factory.opens).toEqual([{ name: 'sillon', version: 2 }]);
   });
 
   it("onupgradeneeded crée les magasins presets et playlists (keyPath id, index byOwner sur ownerId)", async () => {
     await service.getAllByOwner('presets', 'u1');
-    expect(factory.log).toContain('upgrade:0->1');
-    for (const name of ['presets', 'playlists']) {
+    expect(factory.log).toContain('upgrade:0->2');
+    for (const name of ['presets', 'playlists', 'history']) {
       const data = factory.dbData.get(name)!;
       expect(data).toBeDefined();
       expect(data.keyPath).toBe('id');

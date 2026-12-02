@@ -1,3 +1,5 @@
+import { PlayHistoryService } from '../../shared/library/play-history.service';
+import { TrackDurationService } from '../../shared/library/track-duration.service';
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../shared/services/auth.service';
@@ -38,6 +40,9 @@ export class AppComponent {
   readonly breakpoint = inject(BreakpointService);
   private readonly session = inject(SessionService);
   private readonly player = inject(PlayerService);
+  /** UX3 : historique d'écoute et durées connues, alimentés dès le démarrage (quelle que soit la page). */
+  private readonly playHistory = inject(PlayHistoryService);
+  private readonly trackDurations = inject(TrackDurationService);
   private readonly shortcuts = inject(KeyboardShortcutsService);
   private readonly mediaSession = inject(MediaSessionService);
   /** Injecté au démarrage pour appliquer l'égaliseur et le pédalier persistés sans ouvrir la page Effets. */

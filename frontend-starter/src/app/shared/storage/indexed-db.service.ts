@@ -2,8 +2,8 @@ import { Injectable } from '@angular/core';
 import { RecordStore, StoreName } from './record-store';
 
 const DB_NAME = 'sillon';
-const DB_VERSION = 1;
-const STORES: readonly StoreName[] = ['presets', 'playlists'];
+const DB_VERSION = 2;
+const STORES: readonly StoreName[] = ['presets', 'playlists', 'history'];
 
 /** Accès promisifié à la base IndexedDB « sillon ». */
 @Injectable({ providedIn: 'root' })

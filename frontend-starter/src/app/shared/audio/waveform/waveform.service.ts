@@ -34,8 +34,9 @@ export class WaveformService {
   constructor() {
     effect(() => {
       const track = this.player.currentTrack();
-      const blob = this.player.currentBlob();
-      const playerError = this.player.error();
+      // Appels optionnels : certains doubles de test du lecteur n'exposent pas ces signaux.
+      const blob = this.player.currentBlob?.() ?? null;
+      const playerError = this.player.error?.() ?? null;
       untracked(() => void this.update(track?.id ?? null, blob, playerError));
     });
   }
