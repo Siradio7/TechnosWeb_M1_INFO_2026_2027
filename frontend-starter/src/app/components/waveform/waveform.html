@@ -1,0 +1,30 @@
+@if (player.currentTrack()) {
+  <div class="waveform" [style.height.px]="height()">
+    <canvas #canvas aria-hidden="true"></canvas>
+    @if (waveform.error(); as message) {
+      <p class="state error">{{ message }}</p>
+    } @else if (waveform.loading()) {
+      <p class="state" role="status">Analyse de la forme d'onde…</p>
+    }
+    <div
+      class="slider"
+      role="slider"
+      tabindex="0"
+      aria-label="Position dans le morceau"
+      aria-valuemin="0"
+      [attr.aria-valuemax]="valueMax()"
+      [attr.aria-valuenow]="valueNow()"
+      [attr.aria-valuetext]="valueText()"
+      (keydown)="onKeydown($event)"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="onPointerCancel()"
+      (lostpointercapture)="onPointerCancel()"
+      (pointerleave)="onPointerLeave()"
+    ></div>
+    @if (hoverTime() !== null) {
+      <span class="tooltip" aria-hidden="true" [style.left.px]="hoverX()">{{ hoverLabel() }}</span>
+    }
+  </div>
+}

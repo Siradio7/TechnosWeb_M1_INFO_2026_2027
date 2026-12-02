@@ -891,4 +891,58 @@ describe('PlayerService', () => {
       expect(stored()).toEqual({ rate: 1, preservePitch: true });
     });
   });
+  describe('F14 — currentBlob', () => {
+    it('null au départ', () => {
+      expect(service.currentBlob()).toBeNull();
+    });
+
+    it('vaut le Blob reçu, remis à null au début de chaque load()', async () => {
+      service.playQueue([t('a'), t('b')], 0);
+      expect(service.currentBlob()).toBeNull();
+      await flush();
+      const blobA = new Blob(['aaa']);
+      httpMock.expectOne('/api/tracks/a/audio').flush(blobA);
+      expect(service.currentBlob()).toBeInstanceOf(Blob);
+      expect(service.currentBlob()).toBe(createUrl.mock.calls[0][0]);
+      service.next();
+      expect(service.currentBlob()).toBeNull();
+      await respond('b');
+      expect(service.currentBlob()).not.toBeNull();
+      expect(service.currentBlob()).toBe(createUrl.mock.calls[1][0]);
+    });
+
+    it('réponse obsolète → pas de currentBlob', async () => {
+      service.playTrack(t('a'));
+      await flush();
+      const reqA = httpMock.expectOne('/api/tracks/a/audio');
+      service.playTrack(t('b'));
+      await flush();
+      if (!reqA.cancelled) reqA.flush(new Blob(['a']));
+      expect(service.currentBlob()).toBeNull();
+      httpMock.expectOne('/api/tracks/b/audio').flush(new Blob(['b']));
+      expect(service.currentBlob()).not.toBeNull();
+    });
+
+    it('erreur HTTP → currentBlob reste null', async () => {
+      service.playTrack(t('a'));
+      await flush();
+      httpMock.expectOne('/api/tracks/a/audio').flush(new Blob(['x']), { status: 500, statusText: 'KO' });
+      expect(service.currentBlob()).toBeNull();
+    });
+
+    it('reset() → null', async () => {
+      await startQueue(['a']);
+      expect(service.currentBlob()).not.toBeNull();
+      service.reset();
+      expect(service.currentBlob()).toBeNull();
+    });
+
+    it('stop() via removeFromQueue de la piste en cours → null', async () => {
+      await startQueue(['a', 'b']);
+      expect(service.currentBlob()).not.toBeNull();
+      service.removeFromQueue('a');
+      expect(service.currentBlob()).toBeNull();
+    });
+  });
 });
+

@@ -11,6 +11,7 @@ import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { RackSlot } from '../../shared/audio/effects/rack-slot';
 import { VisualizerComponent } from '../visualizer/visualizer';
 import { MilkdropComponent } from '../milkdrop/milkdrop';
+import { WaveformService } from '../../shared/audio/waveform/waveform.service';
 import { Track } from '../../shared/models/track.model';
 import { routes } from '../../routes';
 import { authGuard } from '../../shared/guards/auth.guard';
@@ -64,6 +65,10 @@ describe('NowPlayingPageComponent', () => {
       isPlaying: signal(false),
       playbackRate: signal(1),
       playTrack: vi.fn(),
+      currentTime: signal(0),
+      duration: signal(0),
+      currentBlob: signal<Blob | null>(null),
+      seek: vi.fn(),
     };
     equalizer = { enabled: signal(true), gains: signal<readonly number[]>(FLAT), preset: signal('flat') };
     rack = { slots: signal<readonly RackSlot[]>([]) };
@@ -74,6 +79,10 @@ describe('NowPlayingPageComponent', () => {
         { provide: PlayerService, useValue: player },
         { provide: EqualizerService, useValue: equalizer },
         { provide: EffectsRackService, useValue: rack },
+        {
+          provide: WaveformService,
+          useValue: { peaks: signal<Float32Array | null>(null), loading: signal(false), error: signal<string | null>(null) },
+        },
       ],
     });
     fixture = TestBed.createComponent(NowPlayingPageComponent);
@@ -113,6 +122,17 @@ describe('NowPlayingPageComponent', () => {
       expect(el.querySelector('h1')!.textContent!.trim()).toBe('Blues en La');
       expect(el.querySelector('.file')!.textContent!.trim()).toBe('blues.flac · FLAC');
       expect(el.textContent).not.toContain('Rien en cours de lecture.');
+    });
+
+    it('F14 : app-waveform présente entre l’en-tête et la section « Visuels »', () => {
+      const wf = el.querySelector('app-waveform');
+      expect(wf).not.toBeNull();
+      const hero = el.querySelector('.hero')!;
+      const visuals = el.querySelector('section.visuals')!;
+      expect(hero.compareDocumentPosition(wf!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(wf!.compareDocumentPosition(visuals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(visuals.querySelector('#visuals-title')!.textContent).toContain('Visuels');
+      expect(wf!.querySelector('[role="slider"]')).not.toBeNull();
     });
 
     it('format déduit du MIME sans extension', async () => {

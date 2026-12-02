@@ -61,6 +61,9 @@ export class PlayerService implements OnDestroy {
   private readonly _preservePitch = signal(true);
   /** Conserve la hauteur du son quand la vitesse change. */
   readonly preservePitch = this._preservePitch.asReadonly();
+  private readonly _currentBlob = signal<Blob | null>(null);
+  /** Fichier audio de la piste chargée (même Blob que l'ObjectURL), ou null. */
+  readonly currentBlob = this._currentBlob.asReadonly();
 
   /** Piste sélectionnée, ou null. */
   readonly currentTrack = computed<Track | null>(() => this._queue()[this._currentIndex()] ?? null);
@@ -289,6 +292,7 @@ export class PlayerService implements OnDestroy {
     deck.removeAttribute('src');
     deck.load();
     this.revokeUrl();
+    this._currentBlob.set(null);
     this._currentIndex.set(-1);
     this._isPlaying.set(false);
     this._loading.set(false);
@@ -310,6 +314,7 @@ export class PlayerService implements OnDestroy {
     this.cancelRequest();
     // L'ancienne piste ne doit pas continuer à jouer pendant le chargement de la nouvelle.
     this.boundDeck?.pause();
+    this._currentBlob.set(null);
     this._currentIndex.set(index);
     this._loading.set(true);
     this._error.set(null);
@@ -328,6 +333,7 @@ export class PlayerService implements OnDestroy {
         if (id !== this.requestId) return;
         this.revokeUrl();
         this.objectUrl = URL.createObjectURL(blob);
+        this._currentBlob.set(blob);
         const deck = this.deck;
         deck.src = this.objectUrl;
         this.applyPlayback();

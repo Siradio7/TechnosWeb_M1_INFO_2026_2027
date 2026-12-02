@@ -670,3 +670,25 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - La minuterie de fermeture automatique du dialog pouvait fermer un dialog rouvert entre-temps, et survivait à la destruction du composant.
   - Le formulaire de renommage restait ouvert après la suppression ou la création d'une playlist.
 * **Vérifications :** 121 tests ajoutés. Frontend : 1644 tests sur 1644 réussis, et `ng build` réussit. Vérifié dans le navigateur : création depuis la bibliothèque, mention « déjà présent », fermeture automatique avec retour du focus, lecture de la playlist et suppression.
+
+## F14 — Forme d'onde cliquable
+
+* **Modifications apportées :**
+  - `player.service.ts` : nouveau signal `currentBlob` (le Blob de la piste chargée, remis à null à chaque chargement et à l'arrêt).
+  - `shared/audio/waveform/compute-peaks.ts` : des fonctions pures.
+    - `computeLevels()` calcule le niveau RMS par tranche, et `computePeaks()` le maximum.
+    - `normalizePeaks()` normalise, et `timeAtX()` / `xAtTime()` font les conversions bornées.
+  - `waveform.service.ts` : décodage avec `decodeAudioData`, par le contexte du moteur ou par un `OfflineAudioContext` temporaire (forme promesse ou à callbacks).
+    - 1000 niveaux sont gardés, avec un cache de 10 pistes ; l'AudioBuffer n'est pas conservé.
+    - Une seule analyse à la fois par piste, et les fichiers de plus de 60 Mo sont refusés.
+  - `components/waveform/` : canvas avec la partie jouée en accent et une ligne fantôme au survol, plus un `role="slider"` accessible.
+    - Clavier : ±5 s, ±30 s, Début/Fin. Le clic saute à la position, et le glisser ne fait sauter la lecture qu'au relâchement.
+    - Redessin seulement quand c'est nécessaire (pas de boucle rAF permanente). Le composant est placé dans la vue « En cours de lecture ».
+* **Constat dans le navigateur, puis corrigé :** avec le maximum par tranche, un morceau très compressé donnait un bloc plein. La forme d'onde utilise maintenant le niveau RMS, qui suit le volume perçu.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - « Analyse… » s'affichait sans fin quand le lecteur échouait à charger la piste.
+  - Deux décodages tournaient en parallèle pour la même piste.
+  - Une durée inconnue donnait `aria-valuemax="NaN"`, et une durée de 0 faisait que les touches ramenaient la lecture au début.
+  - `timeAtX` n'était pas borné avec une durée infinie.
+  - Les couleurs du thème étaient relues avec `getComputedStyle` à chaque image.
+* **Vérifications :** 100 tests ajoutés et 17 tests existants réparés. Frontend : 1727 tests sur 1727 réussis, et `ng build` réussit. Vérifié dans le navigateur : décodage réel, curseur accessible et navigation au clavier.

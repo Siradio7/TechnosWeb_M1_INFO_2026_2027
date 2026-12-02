@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  margin-block: var(--space-4);
+}
+
+.waveform {
+  position: relative;
+  min-height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  touch-action: none;
+  border-radius: var(--radius-md);
+}
+
+.slider:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.state {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+
+.state.error {
+  color: var(--color-error);
+}
+
+.tooltip {
+  position: absolute;
+  top: calc(-1 * var(--space-5));
+  transform: translateX(-50%);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
