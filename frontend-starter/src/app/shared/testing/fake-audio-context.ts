@@ -40,6 +40,11 @@ export class FakeAudioParam {
     return this.record('setTargetAtTime', [v, t, c]);
   }
 
+  setValueCurveAtTime(values: ArrayLike<number>, t: number, duration: number): this {
+    if (values.length > 0) this.value = values[values.length - 1];
+    return this.record('setValueCurveAtTime', [values, t, duration]);
+  }
+
   cancelScheduledValues(t: number): this {
     return this.record('cancelScheduledValues', [t]);
   }

@@ -29,6 +29,19 @@
       [disabled]="player.playbackRate() === 1"
       aria-label="Revenir à la vitesse normale">×1</button>
   </div>
+  <div class="speed">
+    <app-knob
+      label="Fondu enchaîné"
+      [value]="player.crossfade()"
+      [min]="0"
+      [max]="maxCrossfade"
+      [step]="crossfadeStep"
+      [defaultValue]="0"
+      [valueText]="crossfadeText()"
+      [size]="64"
+      (valueChange)="player.setCrossfade($event)" />
+    <p class="help">Les morceaux se chevauchent en fin de piste.</p>
+  </div>
   <ul class="grid" aria-label="Ambiances">
     @for (p of presets; track p.name) {
       <li>

@@ -113,6 +113,58 @@ describe('PlaybackControlsComponent', () => {
     });
   });
 
+  describe('F15 : potentiomètre Fondu enchaîné', () => {
+    const fade = () => el.querySelector('[role="slider"][aria-label="Fondu enchaîné"]') as HTMLElement;
+    const fadeKey = async (k: string) => {
+      fade().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      await render();
+    };
+
+    it('role slider, bornes 0–12, « Désactivé » à 0, avec l’aide', () => {
+      const k = fade();
+      expect(k).not.toBeNull();
+      expect(k.getAttribute('aria-valuemin')).toBe('0');
+      expect(k.getAttribute('aria-valuemax')).toBe('12');
+      expect(k.getAttribute('aria-valuenow')).toBe('0');
+      expect(k.getAttribute('aria-valuetext')).toBe('Désactivé');
+      expect(el.textContent).toContain('Les morceaux se chevauchent en fin de piste.');
+    });
+
+    it('suit setCrossfade : « 4 s », « 4,5 s »', async () => {
+      player.setCrossfade(4);
+      await render();
+      expect(fade().getAttribute('aria-valuenow')).toBe('4');
+      expect(fade().getAttribute('aria-valuetext')).toBe('4 s');
+      player.setCrossfade(4.5);
+      await render();
+      expect(fade().getAttribute('aria-valuetext')).toBe('4,5 s');
+      expect(el.textContent).toContain('4,5 s');
+    });
+
+    it('clavier relié à setCrossfade (pas de 0,5), double-clic → Désactivé', async () => {
+      const spy = vi.spyOn(player, 'setCrossfade');
+      await fadeKey('ArrowUp');
+      expect(spy).toHaveBeenLastCalledWith(0.5);
+      expect(player.crossfade()).toBe(0.5);
+      await fadeKey('End');
+      expect(player.crossfade()).toBe(12);
+      expect(fade().getAttribute('aria-valuetext')).toBe('12 s');
+      await fadeKey('PageDown');
+      expect(player.crossfade()).toBe(7);
+      expect(localStorage.getItem('gpc_crossfade')).toBe('7');
+      fade().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await render();
+      expect(player.crossfade()).toBe(0);
+      expect(fade().getAttribute('aria-valuetext')).toBe('Désactivé');
+    });
+
+    it('n’affecte pas le potentiomètre Vitesse', async () => {
+      await fadeKey('ArrowUp');
+      expect(player.playbackRate()).toBe(1);
+      expect(knob().getAttribute('aria-valuetext')).toBe('×1');
+    });
+  });
+
   describe('Conserver la hauteur', () => {
     it('case cochée par défaut, décochée → setPreservePitch(false)', async () => {
       const box = pitch();

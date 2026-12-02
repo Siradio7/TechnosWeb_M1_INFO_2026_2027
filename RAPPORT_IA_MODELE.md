@@ -692,3 +692,21 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - `timeAtX` n'était pas borné avec une durée infinie.
   - Les couleurs du thème étaient relues avec `getComputedStyle` à chaque image.
 * **Vérifications :** 100 tests ajoutés et 17 tests existants réparés. Frontend : 1727 tests sur 1727 réussis, et `ng build` réussit. Vérifié dans le navigateur : décodage réel, curseur accessible et navigation au clavier.
+
+## F15 — Fondu enchaîné
+
+* **Modifications apportées :**
+  - `player.service.ts` : les deux platines du moteur sont utilisées en alternance (platine active 0 ou 1).
+    - Réglage `crossfade` de 0 à 12 s (0 = désactivé, mémorisé).
+    - Quand il reste moins de « fondu + 5 s » (en temps réel, vitesse comprise), la piste suivante est préchargée sur la platine inactive (même logique que `nextIndex`).
+    - Quand il reste moins que la durée du fondu, une courbe à puissance constante (`setValueCurveAtTime`, cos/sin sur 32 points) est appliquée aux gains des deux platines, et l'état visible bascule aussitôt sur la nouvelle piste.
+    - À la fin (minuterie ou `ended`), l'ancienne platine est nettoyée et son ObjectURL révoquée.
+    - Toute action manuelle annule proprement le fondu. La pause arrête les deux platines, et la vitesse et la hauteur s'appliquent aux deux.
+    - Avec un fondu de 0 s, le comportement est strictement identique à l'ancien : aucun test existant n'a été modifié.
+  - `components/playback-controls/` : potentiomètre « Fondu enchaîné ». `components/now-playing-page/` : mention « Fondu en cours… » (`aria-live`).
+  - `shared/testing/fake-audio-context.ts` : `setValueCurveAtTime` ajouté au faux AudioParam.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Après un nombre impair de fondus, un moteur recréé laissait la platine active muette. Les gains sont maintenant recalés à chaque nouvelle génération du graphe, et une génération précise est mémorisée pour ne pas annuler un fondu sur un simple changement d'état running/suspended.
+  - Un préchargement n'était pas revérifié quand la répétition, l'aléatoire ou la file changeaient : il est maintenant invalidé et refait.
+  - Une reprise suivie aussitôt de « suivant » pendant un fondu relançait l'ancienne platine vidée, ce qui affichait une fausse erreur.
+* **Vérifications :** 76 tests ajoutés (`player.crossfade.spec.ts`). Frontend : 1803 tests sur 1803 réussis, et `ng build` réussit. Vérifié dans le navigateur : avec un fondu de 12 s, le lecteur bascule vers la piste suivante 12 s avant la fin. Le rendu sonore reste à valider à l'écoute.

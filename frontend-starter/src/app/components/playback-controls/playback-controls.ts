@@ -5,6 +5,8 @@ import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { formatRate } from '../../shared/audio/format-rate';
 import { KnobComponent } from '../../shared/components/knob/knob';
 import {
+  CROSSFADE_STEP,
+  MAX_CROSSFADE,
   MAX_PLAYBACK_RATE,
   MIN_PLAYBACK_RATE,
   PLAYBACK_RATE_STEP,
@@ -29,6 +31,13 @@ export class PlaybackControlsComponent {
   readonly step = PLAYBACK_RATE_STEP;
   readonly presets = AMBIENCE_PRESETS;
   readonly rateText = computed(() => formatRate(this.player.playbackRate()));
+  readonly maxCrossfade = MAX_CROSSFADE;
+  readonly crossfadeStep = CROSSFADE_STEP;
+  /** Texte du potentiomètre de fondu (« Désactivé », « 4 s », « 4,5 s »). */
+  readonly crossfadeText = computed(() => {
+    const s = this.player.crossfade();
+    return s === 0 ? 'Désactivé' : `${String(s).replace('.', ',')} s`;
+  });
   /** Message annoncé aux lecteurs d'écran. */
   readonly announcement = signal('');
 

@@ -69,6 +69,7 @@ describe('NowPlayingPageComponent', () => {
       duration: signal(0),
       currentBlob: signal<Blob | null>(null),
       seek: vi.fn(),
+      crossfading: signal(false),
     };
     equalizer = { enabled: signal(true), gains: signal<readonly number[]>(FLAT), preset: signal('flat') };
     rack = { slots: signal<readonly RackSlot[]>([]) };
@@ -216,6 +217,21 @@ describe('NowPlayingPageComponent', () => {
       await render();
       expect(tags()[0]).toBe('Vitesse ×1,25');
       expect(tags().length).toBe(3);
+    });
+
+    it('F15 : « Fondu en cours… » (aria-live polite) affiché seulement pendant un fondu', async () => {
+      const status = () => el.querySelector('.crossfade-status') as HTMLElement;
+      const crossfading = player['crossfading'] as ReturnType<typeof signal<boolean>>;
+      expect(status()).not.toBeNull();
+      expect(status().getAttribute('aria-live')).toBe('polite');
+      expect(status().textContent!.trim()).toBe('');
+      expect(el.textContent).not.toContain('Fondu en cours');
+      crossfading.set(true);
+      await render();
+      expect(status().textContent!.trim()).toBe('Fondu en cours…');
+      crossfading.set(false);
+      await render();
+      expect(status().textContent!.trim()).toBe('');
     });
 
     it('F10 : pas d’étiquette de vitesse à ×1', async () => {
