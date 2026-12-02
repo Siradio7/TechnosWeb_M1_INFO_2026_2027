@@ -8,6 +8,12 @@ import { TracksPageComponent } from './tracks-page';
 import { TrackService } from '../../shared/services/track.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { Track } from '../../shared/models/track.model';
+import { RECORD_STORE } from '../../shared/storage/record-store';
+import { InMemoryRecordStore } from '../../shared/testing/in-memory-record-store';
+import { AuthService } from '../../shared/services/auth.service';
+import { PlaylistService } from '../../shared/playlists/playlist.service';
+import { Playlist } from '../../shared/playlists/playlist';
+import { User } from '../../shared/models/user.model';
 
 const t = (id: string): Track => ({
   id,
@@ -687,5 +693,274 @@ describe('TracksPage CSS (UI2)', () => {
     expect(css).not.toMatch(/\b(rgba?|hsla?)\(/);
     expect(css).not.toMatch(/:\s*(white|black|red|blue|green|gray|grey)\b/);
     expect(css).toMatch(/@media \(max-width: 720px\)\s*\{[^}]*\.col-format[^,{]*,\s*\.col-date[^{]*\{\s*display: none;?\s*\}/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* F13 — « Ajouter à une playlist » depuis la Bibliothèque             */
+/* ------------------------------------------------------------------ */
+
+describe('TracksPageComponent (F13 playlists)', () => {
+  let fixture: ComponentFixture<TracksPageComponent>;
+  let el: HTMLElement;
+  let store: InMemoryRecordStore;
+  let trackService: { list: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; upload: ReturnType<typeof vi.fn> };
+  let currentUser: ReturnType<typeof signal<User | null>>;
+  const originalConfirm = window.confirm;
+  const lib = [mk('a'), mk('b')];
+  const pl = (id: string, name: string, trackIds: string[] = []): Playlist => ({
+    id,
+    ownerId: 'u1',
+    name,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    tracks: trackIds.map((t) => ({ id: t, title: `Titre ${t}`, originalName: `${t}.mp3`, mimeType: 'audio/mpeg', size: 1 })),
+  });
+
+  const ticks = async (n = 10) => {
+    for (let i = 0; i < n; i++) await Promise.resolve();
+  };
+  const render = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise<void>((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+  };
+  /** Rendu sous minuteries simulées (whenStable n’est pas utilisable). */
+  const renderFake = async () => {
+    fixture.detectChanges();
+    await ticks();
+    fixture.detectChanges();
+    await ticks();
+    fixture.detectChanges();
+  };
+  const btn = (label: string) => el.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement | null;
+  const pdialog = () => el.querySelector('dialog.playlist-dialog') as HTMLDialogElement;
+  const isOpen = () => pdialog().hasAttribute('open');
+  const choice = (name: string) =>
+    Array.from(pdialog().querySelectorAll('button.playlist-choice')).find((b) => b.textContent!.includes(name)) as HTMLButtonElement;
+  const result = () => pdialog().querySelector('.playlist-result[role="status"]') as HTMLElement;
+  const svc = () => TestBed.inject(PlaylistService);
+
+  const setup = async (...seed: Playlist[]) => {
+    store = new InMemoryRecordStore();
+    for (const p of seed) await store.put('playlists', p);
+    currentUser = signal<User | null>({ id: 'u1', name: 'A', email: 'a@x.fr', createdAt: '' });
+    trackService = {
+      list: vi.fn(() => of({ items: lib, page: 1, limit: 20, total: 2, pages: 1 })),
+      delete: vi.fn(() => of(undefined)),
+      upload: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      imports: [TracksPageComponent],
+      providers: [
+        { provide: TrackService, useValue: trackService },
+        {
+          provide: PlayerService,
+          useValue: { currentTrack: signal(null), shuffle: signal(false), removeFromQueue: vi.fn(), playTrack: vi.fn(), enqueue: vi.fn() },
+        },
+        { provide: MatSnackBar, useValue: { open: vi.fn() } },
+        { provide: RECORD_STORE, useValue: store },
+        { provide: AuthService, useValue: { currentUser } },
+      ],
+    });
+    fixture = TestBed.createComponent(TracksPageComponent);
+    el = fixture.nativeElement;
+    await render();
+    await render();
+  };
+  const open = async (title = 'Titre a') => {
+    const b = btn(`Ajouter ${title} à une playlist`)!;
+    b.focus();
+    b.click();
+    await render();
+    return b;
+  };
+
+  beforeEach(() => {
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    window.confirm = vi.fn(() => true) as unknown as typeof window.confirm;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    window.confirm = originalConfirm;
+  });
+
+  it('un bouton « Ajouter <titre> à une playlist » par piste ; les aria-label existants sont conservés', async () => {
+    await setup();
+    for (const t of lib) {
+      expect(btn(`Ajouter ${t.title} à une playlist`)).not.toBeNull();
+      expect(btn(`Lire ${t.title}`)).not.toBeNull();
+      expect(btn(`Ajouter ${t.title} à la file`)).not.toBeNull();
+      expect(btn(`Supprimer ${t.title}`)).not.toBeNull();
+    }
+    expect(btn('Ajouter Titre a à une playlist')!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('ouvre un dialog natif (showModal) titré par aria-labelledby, avec le morceau visé', async () => {
+    await setup();
+    const d = pdialog();
+    const showModal = vi.fn(() => d.setAttribute('open', ''));
+    Object.defineProperty(d, 'showModal', { value: showModal, configurable: true });
+    await open();
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(isOpen()).toBe(true);
+    const h2 = el.querySelector(`#${d.getAttribute('aria-labelledby')}`)!;
+    expect(h2.tagName).toBe('H2');
+    expect(h2.textContent!.trim()).toBe('Ajouter à une playlist');
+    expect(d.textContent).toContain('Morceau : Titre a');
+    expect(d.textContent).toContain('aucune playlist');
+  });
+
+  it('repli sur l’attribut open sans showModal', async () => {
+    await setup();
+    Object.defineProperty(pdialog(), 'showModal', { value: undefined, configurable: true });
+    Object.defineProperty(pdialog(), 'close', { value: undefined, configurable: true });
+    await open();
+    expect(isOpen()).toBe(true);
+    (pdialog().querySelector('button[aria-label="Fermer"]') as HTMLButtonElement).click();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('Fermer et Échap (cancel) ferment et rendent le focus au bouton d’origine', async () => {
+    await setup();
+    for (const close of [
+      () => (pdialog().querySelector('button[aria-label="Fermer"]') as HTMLButtonElement).click(),
+      () => pdialog().dispatchEvent(new Event('cancel', { cancelable: true })),
+    ]) {
+      const origin = await open('Titre b');
+      (pdialog().querySelector('input') as HTMLInputElement).focus();
+      close();
+      await render();
+      expect(isOpen()).toBe(false);
+      expect(document.activeElement).toBe(origin);
+    }
+  });
+
+  it('liste les playlists ; « déjà présent » désactivé avec mention', async () => {
+    await setup(pl('p1', 'Rock', ['a']), pl('p2', 'Jazz'));
+    await open('Titre a');
+    expect(choice('Rock').disabled).toBe(true);
+    expect(choice('Rock').textContent).toContain('déjà présent');
+    expect(choice('Jazz').disabled).toBe(false);
+    expect(choice('Jazz').textContent).not.toContain('déjà présent');
+  });
+
+  it('ajoute à une playlist : message role status, puis fermeture automatique après 1,2 s et focus rendu', async () => {
+    await setup(pl('p2', 'Jazz'));
+    const origin = await open('Titre a');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    choice('Jazz').click();
+    await renderFake();
+    expect(svc().find('p2')!.tracks.map((t) => t.id)).toEqual(['a']);
+    expect(result().textContent).toBe('« Titre a » ajouté à « Jazz ».');
+    expect(choice('Jazz').disabled).toBe(true);
+    vi.advanceTimersByTime(1100);
+    expect(isOpen()).toBe(true);
+    vi.advanceTimersByTime(200);
+    await renderFake();
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(origin);
+  });
+
+  it('double clic sur une playlist : un seul ajout', async () => {
+    await setup(pl('p2', 'Jazz'));
+    await open('Titre a');
+    const spy = vi.spyOn(svc(), 'addTrack');
+    const b = choice('Jazz');
+    b.click();
+    b.click();
+    await render();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('« Nouvelle playlist » crée la playlist et y ajoute le morceau', async () => {
+    await setup();
+    await open('Titre b');
+    const input = pdialog().querySelector('form.new-playlist input') as HTMLInputElement;
+    const submit = pdialog().querySelector('form.new-playlist button[type="submit"]') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    input.value = 'Soirée';
+    input.dispatchEvent(new Event('input'));
+    await render();
+    expect(submit.disabled).toBe(false);
+    pdialog().querySelector('form.new-playlist')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await render();
+    const p = svc().playlists()[0];
+    expect(p.name).toBe('Soirée');
+    expect(p.tracks.map((t) => t.id)).toEqual(['b']);
+    expect(result().textContent).toBe('Playlist « Soirée » créée avec « Titre b ».');
+  });
+
+  it('nom déjà pris dans le mini-formulaire : erreur role alert, dialog ouvert', async () => {
+    await setup(pl('p1', 'Rock'));
+    await open('Titre b');
+    const input = pdialog().querySelector('form.new-playlist input') as HTMLInputElement;
+    input.value = 'ROCK';
+    input.dispatchEvent(new Event('input'));
+    await render();
+    pdialog().querySelector('form.new-playlist')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await render();
+    expect(pdialog().querySelector('[role="alert"]')!.textContent).toContain('existe déjà');
+    expect(isOpen()).toBe(true);
+    expect(svc().playlists().length).toBe(1);
+  });
+
+  it('un nom de playlist contenant du HTML n’est jamais injecté', async () => {
+    await setup(pl('p1', '<img src=x>'));
+    await open();
+    expect(pdialog().querySelector('img')).toBeNull();
+    expect(choice('<img src=x>')).toBeDefined();
+  });
+
+  it('removeTrackEverywhere après une suppression réussie et sur 404, pas sur une autre erreur', async () => {
+    await setup(pl('p1', 'Rock', ['a', 'b']));
+    const spy = vi.spyOn(svc(), 'removeTrackEverywhere');
+    btn('Supprimer Titre a')!.click();
+    await render();
+    expect(spy).toHaveBeenCalledWith('a');
+    expect(svc().find('p1')!.tracks.map((t) => t.id)).toEqual(['b']);
+    spy.mockClear();
+    trackService.delete.mockReturnValue(throwError(() => ({ status: 500 })));
+    btn('Supprimer Titre b')!.click();
+    expect(spy).not.toHaveBeenCalled();
+    trackService.delete.mockReturnValue(throwError(() => ({ status: 404 })));
+    btn('Supprimer Titre b')!.click();
+    await render();
+    expect(spy).toHaveBeenCalledWith('b');
+    expect(svc().find('p1')!.tracks).toEqual([]);
+  });
+
+  it('non-régression : la minuterie de fermeture d’un ajout précédent ferme le dialog rouvert pour un autre morceau', async () => {
+    await setup(pl('p2', 'Jazz'));
+    await open('Titre a');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    choice('Jazz').click();
+    await renderFake();
+    // L'utilisateur ferme tout de suite puis rouvre pour « Titre b »
+    (pdialog().querySelector('button[aria-label="Fermer"]') as HTMLButtonElement).click();
+    await renderFake();
+    btn('Ajouter Titre b à une playlist')!.click();
+    await renderFake();
+    expect(isOpen()).toBe(true);
+    vi.advanceTimersByTime(1300);
+    await renderFake();
+    expect(isOpen()).toBe(true);
+  });
+
+  it('non-régression : la minuterie de fermeture survit à la destruction du composant', async () => {
+    await setup(pl('p2', 'Jazz'));
+    await open('Titre a');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    choice('Jazz').click();
+    await renderFake();
+    const d = pdialog();
+    const close = vi.spyOn(d, 'close');
+    fixture.destroy();
+    vi.advanceTimersByTime(1300);
+    expect(close).not.toHaveBeenCalled();
   });
 });

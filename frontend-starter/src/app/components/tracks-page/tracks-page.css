@@ -65,3 +65,13 @@
 .progress-bar-container { height: 8px; background: var(--color-surface-2); border-radius: var(--radius-pill); overflow: hidden; }
 .progress-bar { height: 100%; background: var(--color-accent); transition: width 0.2s; }
 .progress-text { display: flex; justify-content: space-between; margin-top: var(--space-2); font-size: 0.85rem; color: var(--color-text-muted); }
+
+/* Fenêtre « Ajouter à une playlist » */
+.playlist-dialog p { margin: 0; }
+.playlist-choices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); max-height: 40vh; overflow-y: auto; }
+.playlist-choice { width: 100%; justify-content: flex-start; text-align: left; }
+.playlist-choice small { font-weight: 400; }
+.new-playlist { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.new-playlist label { flex: 1 1 220px; margin: 0; }
+.playlist-result { color: var(--color-success); font-weight: 600; }
+.playlist-result:empty { display: none; }

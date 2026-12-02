@@ -7,6 +7,8 @@ import { Track } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { IconComponent } from '../../shared/components/icon/icon';
+import { PlaylistService } from '../../shared/playlists/playlist.service';
+import { PLAYLIST_NAME_MAX, Playlist } from '../../shared/playlists/playlist';
 
 // Nombre de pistes demandées par page (maximum accepté par le backend)
 const PAGE_SIZE = 20;
@@ -48,6 +50,7 @@ export class TracksPageComponent {
   private readonly service = inject(TrackService);
   private readonly snackBar = inject(MatSnackBar);
   readonly player = inject(PlayerService);
+  readonly playlists = inject(PlaylistService);
   /** Les requêtes en cours sont annulées si l'on quitte la page : aucun effet sur un composant détruit. */
   private readonly destroyRef = inject(DestroyRef);
 
@@ -79,6 +82,17 @@ export class TracksPageComponent {
   private readonly importButton = viewChild<ElementRef<HTMLButtonElement>>('importButton');
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
+  // Fenêtre « Ajouter à une playlist »
+  private readonly playlistDialog = viewChild<ElementRef<HTMLDialogElement>>('playlistDialog');
+  /** Piste en cours d'ajout et bouton d'origine (pour restituer le focus). */
+  readonly playlistTarget = signal<Track | null>(null);
+  private playlistOrigin: HTMLElement | null = null;
+  readonly playlistNameMax = PLAYLIST_NAME_MAX;
+  readonly newPlaylistName = signal('');
+  readonly playlistBusy = signal(false);
+  readonly playlistResult = signal('');
+  readonly playlistError = signal('');
+
   // État du formulaire d'upload et progression
   readonly title = new FormControl('', { nonNullable: true });
   file?: File;
@@ -89,6 +103,7 @@ export class TracksPageComponent {
 
   constructor() {
     this.load();
+    this.destroyRef.onDestroy(() => this.clearPlaylistCloseTimer());
   }
 
   /**
@@ -241,6 +256,7 @@ export class TracksPageComponent {
 
         // Retire la piste de la file du lecteur (arrête la lecture si elle était en cours)
         this.player.removeFromQueue(track.id);
+        this.removeFromPlaylists(track.id);
 
         // Notification de succès via MatSnackBar
         this.snackBar.open(`Piste "${track.title}" supprimée avec succès`, 'Fermer', {
@@ -265,6 +281,7 @@ export class TracksPageComponent {
             { duration: 5000, panelClass: ['snackbar-error'] }
           );
           this.player.removeFromQueue(track.id);
+          this.removeFromPlaylists(track.id);
           // Actualise la liste pour retirer la piste orpheline de l'affichage
           this.load();
         } else {
@@ -339,6 +356,115 @@ export class TracksPageComponent {
   onDialogCancel(event: Event): void {
     event.preventDefault();
     this.closeUpload();
+  }
+
+  /** Retire une piste supprimée de toutes les playlists (échec signalé en console, sans bloquer). */
+  private removeFromPlaylists(trackId: string): void {
+    this.playlists.removeTrackEverywhere(trackId).catch((e: unknown) =>
+      console.error('[TracksPage] Mise à jour des playlists impossible', e),
+    );
+  }
+
+  /** Vrai si la piste est déjà dans la playlist. */
+  inPlaylist(p: Playlist, track: Track): boolean {
+    return p.tracks.some((t) => t.id === track.id);
+  }
+
+  /** Ouvre la fenêtre « Ajouter à une playlist » pour une piste (focus rendu au bouton d'origine). */
+  openAddToPlaylist(track: Track, event: Event): void {
+    const dialog = this.playlistDialog()?.nativeElement;
+    if (!dialog || dialog.open) return;
+    this.clearPlaylistCloseTimer();
+    this.playlistOrigin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.playlistTarget.set(track);
+    this.newPlaylistName.set('');
+    this.playlistResult.set('');
+    this.playlistError.set('');
+    this.playlists.clearError();
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
+  /** Ferme la fenêtre « Ajouter à une playlist » et rend le focus au bouton d'origine. */
+  closeAddToPlaylist(): void {
+    this.clearPlaylistCloseTimer();
+    const dialog = this.playlistDialog()?.nativeElement;
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') {
+      dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+    this.playlistTarget.set(null);
+    const origin = this.playlistOrigin;
+    this.playlistOrigin = null;
+    if (origin?.isConnected) origin.focus();
+  }
+
+  private playlistCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private clearPlaylistCloseTimer(): void {
+    if (this.playlistCloseTimer !== null) {
+      clearTimeout(this.playlistCloseTimer);
+      this.playlistCloseTimer = null;
+    }
+  }
+
+  /** Touche Échap : passe par closeAddToPlaylist pour restituer le focus. */
+  onPlaylistDialogCancel(event: Event): void {
+    event.preventDefault();
+    this.closeAddToPlaylist();
+  }
+
+  onNewPlaylistName(event: Event): void {
+    this.newPlaylistName.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Ajoute la piste ciblée à une playlist existante. */
+  async addToPlaylist(p: Playlist): Promise<void> {
+    const track = this.playlistTarget();
+    if (!track || this.playlistBusy()) return;
+    await this.runPlaylistAction(async () => {
+      const added = await this.playlists.addTrack(p.id, track);
+      return added ? `« ${track.title} » ajouté à « ${p.name} ».` : `« ${track.title} » est déjà dans « ${p.name} ».`;
+    });
+  }
+
+  /** Crée une playlist puis y ajoute directement la piste ciblée. */
+  async createPlaylistAndAdd(event: Event): Promise<void> {
+    event.preventDefault();
+    const track = this.playlistTarget();
+    if (!track || this.playlistBusy() || !this.newPlaylistName().trim()) return;
+    await this.runPlaylistAction(async () => {
+      const p = await this.playlists.create(this.newPlaylistName());
+      await this.playlists.addTrack(p.id, track);
+      this.newPlaylistName.set('');
+      return `Playlist « ${p.name} » créée avec « ${track.title} ».`;
+    });
+  }
+
+  /** Exécute une action de playlist : message de résultat, puis fermeture après un court délai. */
+  private async runPlaylistAction(action: () => Promise<string>): Promise<void> {
+    this.playlistBusy.set(true);
+    this.playlistResult.set('');
+    this.playlistError.set('');
+    try {
+      this.playlistResult.set(await action());
+      // Minuterie mémorisée : annulée à la fermeture, à la réouverture et à la destruction du composant,
+      // pour ne jamais fermer un dialog rouvert entre-temps pour un autre morceau.
+      this.clearPlaylistCloseTimer();
+      this.playlistCloseTimer = setTimeout(() => {
+        this.playlistCloseTimer = null;
+        if (this.playlistTarget() && !this.playlistBusy()) this.closeAddToPlaylist();
+      }, 1200);
+    } catch (e) {
+      this.playlistError.set(e instanceof Error && e.message ? e.message : "Impossible d'ajouter le morceau.");
+    } finally {
+      this.playlistBusy.set(false);
+    }
   }
 
   /** Formate une taille en octets en Mo ou Ko lisible. */

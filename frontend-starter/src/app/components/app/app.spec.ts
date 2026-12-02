@@ -239,6 +239,7 @@ describe('AppComponent — coque UI1 (routeur réel)', () => {
       providers: [
         provideRouter([
           { path: 'tracks', component: DummyPageComponent },
+          { path: 'playlists', component: DummyPageComponent },
           { path: 'effects', component: DummyPageComponent },
           { path: 'profile', component: DummyPageComponent },
           { path: 'login', component: DummyPageComponent },
@@ -292,6 +293,26 @@ describe('AppComponent — coque UI1 (routeur réel)', () => {
       const btn = el().querySelector('.btn-logout') as HTMLButtonElement;
       expect(btn.textContent!.trim()).toBe('Déconnexion');
       expect(btn.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('F13 : lien « Playlists » vers /playlists, entre Bibliothèque et Studio, icône décorative', () => {
+      const a = sideLink('Playlists')!;
+      expect(a.getAttribute('href')).toBe('/playlists');
+      expect(a.textContent!.trim()).toBe('Playlists');
+      expect(a.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+      const order = Array.from(sidebar()!.querySelectorAll('a')).map((x) => x.textContent!.trim());
+      const iLib = order.indexOf('Bibliothèque');
+      expect(order[iLib + 1]).toBe('Playlists');
+      expect(order[iLib + 2]).toBe('Studio');
+    });
+
+    it('F13 : sur /playlists, seul le lien Playlists porte aria-current="page"', async () => {
+      await go('/playlists');
+      expect(sideLink('Playlists')!.getAttribute('aria-current')).toBe('page');
+      expect(sideLink('Playlists')!.classList.contains('active')).toBe(true);
+      for (const other of ['Bibliothèque', 'Studio', 'Profil']) {
+        expect(sideLink(other)!.hasAttribute('aria-current'), other).toBe(false);
+      }
     });
 
     it("affiche le nom de l'utilisateur dans le lien Profil", () => {

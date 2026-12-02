@@ -1,0 +1,135 @@
+<section class="playlists">
+  <header class="page-head">
+    <div>
+      <p class="section-label">Ma musique</p>
+      <h1 class="page-title">Playlists</h1>
+    </div>
+    <form class="create" (submit)="create($event)">
+      <label class="field">
+        <span>Nouvelle playlist</span>
+        <input id="new-playlist-name" name="name" type="text" [maxLength]="maxLength" autocomplete="off"
+          [value]="newName()" (input)="onNewName($event)" [disabled]="!service.available" placeholder="Nom de la playlist" />
+      </label>
+      <button type="submit" class="btn primary" [disabled]="!service.available || creating() || !newName().trim()">Créer</button>
+    </form>
+  </header>
+
+  <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+  <p class="msg success" role="status">{{ success() }}</p>
+  @if (failure() || service.error(); as err) {
+    <p class="msg error" role="alert">{{ failure() || err }}</p>
+  }
+
+  @if (!service.available) {
+    <p class="notice" role="status">
+      Le stockage local (IndexedDB) n'est pas disponible dans ce navigateur : vos playlists ne peuvent pas être enregistrées.
+    </p>
+  } @else if (service.loading()) {
+    <p class="muted" role="status">Chargement des playlists…</p>
+  } @else if (service.playlists().length === 0) {
+    <div class="empty-state">
+      <app-icon name="playlist" [size]="40" />
+      <p>Créez votre première playlist, puis ajoutez-y des morceaux depuis la Bibliothèque.</p>
+    </div>
+  } @else {
+    <div class="columns">
+      <nav class="list" aria-label="Mes playlists">
+        <ul>
+          @for (p of service.playlists(); track p.id) {
+            @let active = selected()?.id === p.id;
+            <li>
+              <button type="button" class="pl-item" [attr.data-playlist-id]="p.id" [class.active]="active"
+                [attr.aria-pressed]="active" [attr.aria-current]="active ? 'true' : null" (click)="select(p)">
+                <app-icon name="playlist" />
+                <span class="pl-text">
+                  <b>{{ p.name }}</b>
+                  <small>{{ countLabel(p.tracks.length) }}</small>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      </nav>
+
+      @if (selected(); as p) {
+        <article class="detail" aria-labelledby="playlist-title">
+          <div class="detail-head">
+            @if (editing()) {
+              <form class="rename" (submit)="confirmRename($event)">
+                <label class="field">
+                  <span>Nouveau nom</span>
+                  <input id="playlist-rename-input" type="text" [maxLength]="maxLength" [value]="editName()"
+                    (input)="onEditName($event)" (keydown)="onRenameKey($event)" />
+                </label>
+                <button type="submit" class="btn primary" [disabled]="!editName().trim()">Valider</button>
+                <button type="button" class="btn" (click)="cancelRename()">Annuler</button>
+              </form>
+            }
+            <h2 id="playlist-title" [class.sr-only]="editing()">{{ p.name }}</h2>
+            <p class="muted">{{ countLabel(p.tracks.length) }}</p>
+            <div class="actions">
+              <button type="button" class="btn primary with-icon" (click)="playAll()" [disabled]="playable().length === 0">
+                <app-icon name="play" [size]="18" /> Lire la playlist
+              </button>
+              @if (!editing()) {
+                <button type="button" class="btn" data-action="rename" (click)="startRename()">Renommer</button>
+              }
+              <button type="button" class="btn danger" (click)="removePlaylist()">Supprimer la playlist</button>
+            </div>
+            @if (library.error(); as libErr) {
+              <p class="msg error" role="alert">Bibliothèque : {{ libErr }}</p>
+            }
+          </div>
+
+          @if (p.tracks.length === 0) {
+            <div class="empty-state">
+              <p>Cette playlist est vide. Ajoutez des morceaux depuis la Bibliothèque.</p>
+              <a class="btn" routerLink="/tracks">Aller à la Bibliothèque</a>
+            </div>
+          } @else {
+            <ol class="tracks" cdkDropList [cdkDropListData]="p.tracks" (cdkDropListDropped)="drop($event)">
+              @for (t of p.tracks; track t.id; let i = $index, first = $first, last = $last) {
+                @let current = player.currentTrack()?.id === t.id;
+                @let missing = isUnavailable(t);
+                <li cdkDrag class="pl-track" [attr.data-track-id]="t.id" [class.active]="current" [class.missing]="missing"
+                  [attr.aria-current]="current ? 'true' : null">
+                  <span class="grip" cdkDragHandle aria-hidden="true"><app-icon name="grip" /></span>
+                  <span class="num">
+                    @if (current) {
+                      <app-icon name="wave" [size]="18" /><span class="sr-only">En cours de lecture</span>
+                    } @else {
+                      {{ i + 1 }}
+                    }
+                  </span>
+                  <span class="info">
+                    <b class="title">{{ t.title }}</b>
+                    <small class="muted">{{ t.originalName }}</small>
+                    @if (missing) { <span class="badge-missing">Indisponible</span> }
+                  </span>
+                  <span class="row-actions">
+                    <button type="button" class="btn-icon" (click)="playFrom(t)" [disabled]="missing"
+                      [attr.aria-label]="'Lire à partir de ' + t.title">
+                      <app-icon name="play" />
+                    </button>
+                    <button type="button" class="btn-icon" data-move="up" (click)="move(t, i, -1)" [disabled]="first"
+                      [attr.aria-label]="'Monter ' + t.title">
+                      <app-icon name="arrow-up" />
+                    </button>
+                    <button type="button" class="btn-icon" data-move="down" (click)="move(t, i, 1)" [disabled]="last"
+                      [attr.aria-label]="'Descendre ' + t.title">
+                      <app-icon name="arrow-down" />
+                    </button>
+                    <button type="button" class="btn-icon" data-action="remove" (click)="removeTrack(t, i)"
+                      [attr.aria-label]="'Retirer ' + t.title + ' de la playlist'">
+                      <app-icon name="trash" />
+                    </button>
+                  </span>
+                </li>
+              }
+            </ol>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>

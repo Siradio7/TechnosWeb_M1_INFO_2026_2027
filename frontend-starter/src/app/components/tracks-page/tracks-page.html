@@ -92,6 +92,9 @@
                 <button type="button" class="btn-icon" (click)="player.enqueue(track)" [attr.aria-label]="'Ajouter ' + track.title + ' à la file'">
                   <app-icon name="queue-add" />
                 </button>
+                <button type="button" class="btn-icon" (click)="openAddToPlaylist(track, $event)" [attr.aria-label]="'Ajouter ' + track.title + ' à une playlist'">
+                  <app-icon name="playlist" />
+                </button>
                 <button type="button" class="btn-icon" (click)="deleteTrack(track)" [disabled]="deletingTrackId() !== null" [attr.aria-label]="'Supprimer ' + track.title">
                   @if (deletingTrackId() === track.id) { <span class="spinner" aria-hidden="true"></span> } @else { <app-icon name="trash" /> }
                 </button>
@@ -166,5 +169,52 @@
         @if (uploading()) { Envoi en cours ({{ uploadProgress() ?? 0 }}%)… } @else { Envoyer le morceau }
       </button>
     </div>
+  </dialog>
+
+  <!-- Fenêtre « Ajouter à une playlist » -->
+  <dialog #playlistDialog class="upload-dialog playlist-dialog" aria-labelledby="playlist-dialog-title" (cancel)="onPlaylistDialogCancel($event)">
+    <div class="dialog-head">
+      <h2 id="playlist-dialog-title">Ajouter à une playlist</h2>
+      <button type="button" class="btn-icon" (click)="closeAddToPlaylist()" aria-label="Fermer">
+        <app-icon name="close" />
+      </button>
+    </div>
+    @if (playlistTarget(); as target) {
+      <p class="muted">Morceau : <b>{{ target.title }}</b></p>
+
+      @if (!playlists.available) {
+        <p class="error">Le stockage local n'est pas disponible : impossible d'enregistrer des playlists.</p>
+      } @else {
+        @if (playlists.loading()) {
+          <p class="muted" role="status">Chargement des playlists…</p>
+        } @else if (playlists.playlists().length === 0) {
+          <p class="muted">Vous n'avez encore aucune playlist.</p>
+        } @else {
+          <ul class="playlist-choices">
+            @for (p of playlists.playlists(); track p.id) {
+              @let present = inPlaylist(p, target);
+              <li>
+                <button type="button" class="btn-secondary playlist-choice" (click)="addToPlaylist(p)" [disabled]="present || playlistBusy()">
+                  <app-icon name="playlist" [size]="18" />
+                  <span>{{ p.name }}@if (present) { <small> — déjà présent</small> }</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        <form class="new-playlist" (submit)="createPlaylistAndAdd($event)">
+          <label>
+            Nouvelle playlist
+            <input type="text" name="playlistName" [maxLength]="playlistNameMax" autocomplete="off" [value]="newPlaylistName()" (input)="onNewPlaylistName($event)" />
+          </label>
+          <button type="submit" class="btn-primary" [disabled]="playlistBusy() || !newPlaylistName().trim()">Créer et ajouter</button>
+        </form>
+      }
+    }
+    <p class="playlist-result" role="status">{{ playlistResult() }}</p>
+    @if (playlistError()) {
+      <p class="error" role="alert">{{ playlistError() }}</p>
+    }
   </dialog>
 </section>

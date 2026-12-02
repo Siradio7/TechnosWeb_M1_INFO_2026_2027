@@ -652,3 +652,21 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Deux enregistrements simultanés créaient des doublons : les écritures sont maintenant mises en file et le bouton est désactivé.
   - Un message d'erreur restait affiché ; un nom importé pouvait couper un emoji ou finir par un espace ; une connexion restait orpheline après `onblocked` ; l'import n'avait pas de limite de taille (256 Ko maintenant).
 * **Vérifications :** 135 tests ajoutés, dont un faux IndexedDB écrit dans le spec, des courses simulées avec un dépôt différé, et la pollution de prototype via `__proto__`. Frontend : 1523 tests sur 1523 réussis, et `ng build` réussit. Vérifié dans le navigateur : un preset persiste après rechargement de la page, et le focus est géré après suppression.
+
+## F13 — Playlists (IndexedDB)
+
+* **Modifications apportées :**
+  - `shared/playlists/` : le modèle `Playlist` (instantanés des pistes) et `validatePlaylist()`.
+    - `PlaylistService` reprend les protections de F12 : jeton de chargement, propriétaire capturé au moment de l'appel, écritures en file, ids étrangers refusés.
+    - Il propose `create`, `rename`, `remove`, `addTrack`, `removeTrack`, `moveTrackTo` (par id), `removeTrackEverywhere` et `refreshSnapshots`.
+    - `LibraryIndexService` charge toute la bibliothèque, page par page, avec une limite de sécurité de 50 pages.
+  - `components/playlists-page/` (route `/playlists` et lien dans le menu) : deux colonnes, renommage dans la liste, lecture de la playlist ou à partir d'un morceau.
+    - Les morceaux absents de la bibliothèque sont marqués « Indisponible » et sautés.
+    - Réordonnancement par les boutons Monter/Descendre (annonce `aria-live`, focus conservé) et par glisser-déposer CDK.
+  - `components/tracks-page/` : un `<dialog>` natif « Ajouter à une playlist », qui permet aussi de créer une playlist et d'y ajouter le morceau directement. Supprimer un morceau le retire de toutes les playlists.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Une playlist créée pendant le chargement initial disparaissait de la liste, et le contrôle d'unicité du nom était contourné. Les écritures attendent maintenant la fin du chargement.
+  - Un déplacement mis en file derrière un retrait déplaçait le mauvais morceau : il se fait maintenant par id.
+  - La minuterie de fermeture automatique du dialog pouvait fermer un dialog rouvert entre-temps, et survivait à la destruction du composant.
+  - Le formulaire de renommage restait ouvert après la suppression ou la création d'une playlist.
+* **Vérifications :** 121 tests ajoutés. Frontend : 1644 tests sur 1644 réussis, et `ng build` réussit. Vérifié dans le navigateur : création depuis la bibliothèque, mention « déjà présent », fermeture automatique avec retour du focus, lecture de la playlist et suppression.
