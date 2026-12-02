@@ -210,4 +210,72 @@ describe('FxPanelComponent', () => {
       expect(rows()[1].querySelector('small')!.textContent!.trim()).toBe('mix 50 %');
     });
   });
+
+  describe('UX2 : retour du focus au bouton FX visible', () => {
+    let mobile: HTMLButtonElement;
+    const visible = (b: HTMLElement, v: boolean) =>
+      Object.defineProperty(b, 'getClientRects', { value: () => (v ? [{ width: 40, height: 40 }] : []), configurable: true });
+    const escape = () =>
+      eqCheckbox().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+    beforeEach(async () => {
+      toggle.setAttribute('aria-controls', 'fx-panel');
+      mobile = document.createElement('button');
+      mobile.id = 'fx-toggle-mobile';
+      mobile.setAttribute('aria-controls', 'fx-panel');
+      document.body.appendChild(mobile);
+      await render();
+    });
+    afterEach(() => mobile.remove());
+
+    it('bureau (barre visible, bouton mobile absent de la mise en page) : focus sur #fx-toggle', () => {
+      visible(toggle, true);
+      visible(mobile, false);
+      escape();
+      expect(panel.open()).toBe(false);
+      expect(document.activeElement).toBe(toggle);
+    });
+
+    it('mobile (barre masquée) : focus sur #fx-toggle-mobile', () => {
+      visible(toggle, false);
+      visible(mobile, true);
+      escape();
+      expect(panel.open()).toBe(false);
+      expect(document.activeElement).toBe(mobile);
+    });
+
+    it('bouton Fermer : même règle (mobile → #fx-toggle-mobile)', () => {
+      visible(toggle, false);
+      visible(mobile, true);
+      (el.querySelector('button[aria-label="Fermer le panneau d\'effets"]') as HTMLButtonElement).click();
+      expect(document.activeElement).toBe(mobile);
+    });
+
+    it('mobile sans barre de lecture dans le DOM : focus sur #fx-toggle-mobile', () => {
+      toggle.remove();
+      visible(mobile, true);
+      escape();
+      expect(document.activeElement).toBe(mobile);
+    });
+
+    it('aucun bouton visible : repli sur #fx-toggle sans erreur', () => {
+      visible(toggle, false);
+      visible(mobile, false);
+      expect(() => escape()).not.toThrow();
+      expect(document.activeElement).toBe(toggle);
+    });
+
+    it('aucun bouton FX du tout : pas d’erreur', () => {
+      toggle.remove();
+      mobile.remove();
+      expect(() => escape()).not.toThrow();
+      expect(panel.open()).toBe(false);
+    });
+
+    it('l’aside lui-même (id fx-panel) n’est pas pris pour un bouton', () => {
+      visible(toggle, true);
+      escape();
+      expect(document.activeElement).not.toBe(aside());
+    });
+  });
 });

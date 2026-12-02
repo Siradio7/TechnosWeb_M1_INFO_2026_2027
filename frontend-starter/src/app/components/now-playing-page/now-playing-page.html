@@ -1,3 +1,114 @@
+@if (breakpoint.isMobile()) {
+  <div class="np-mobile">
+    <div class="np-head">
+      <button type="button" class="icon-round" (click)="collapse()" aria-label="Réduire">
+        <app-icon name="chevron-down" />
+      </button>
+      <span class="np-label">En cours de lecture</span>
+      <span class="np-spacer" aria-hidden="true"></span>
+    </div>
+
+    @if (player.currentTrack(); as track) {
+      <div class="segmented" role="tablist" aria-label="Affichage">
+        @for (tab of mobileTabs; track tab) {
+          <button
+            type="button"
+            role="tab"
+            [id]="'np-tab-' + tab"
+            [attr.aria-selected]="mobileTab() === tab"
+            [attr.aria-controls]="'np-panel-' + tab"
+            [attr.tabindex]="mobileTab() === tab ? 0 : -1"
+            (click)="mobileTab.set(tab)"
+            (keydown)="onTabKeydown($event)">{{ tabLabels[tab] }}</button>
+        }
+      </div>
+
+      <div id="np-panel-cover" class="np-panel" role="tabpanel" tabindex="0" aria-labelledby="np-tab-cover" [hidden]="mobileTab() !== 'cover'">
+        <app-cover class="np-art" [seed]="track.id" [size]="300" [glow]="true" [playing]="player.isPlaying()" />
+      </div>
+      <div id="np-panel-visuals" class="np-panel" role="tabpanel" aria-labelledby="np-tab-visuals" [hidden]="mobileTab() !== 'visuals'">
+        @if (mobileTab() === 'visuals') {
+          <div class="visual-modes" role="group" aria-label="Type de visuel">
+            <button type="button" [attr.aria-pressed]="visualMode() === 'milkdrop'" (click)="setVisualMode('milkdrop')">MilkDrop</button>
+            <button type="button" [attr.aria-pressed]="visualMode() === 'classic'" (click)="setVisualMode('classic')">Classique</button>
+          </div>
+          @if (visualMode() === 'milkdrop') {
+            <app-milkdrop [height]="260" />
+          } @else {
+            <app-visualizer [height]="200" />
+          }
+        }
+      </div>
+      <div id="np-panel-queue" class="np-panel" role="tabpanel" aria-labelledby="np-tab-queue" [hidden]="mobileTab() !== 'queue'">
+        <ol class="queue" aria-label="File d'attente">
+          @for (t of player.queue(); track t.id; let i = $index) {
+            <li [attr.aria-current]="i === player.currentIndex() ? 'true' : null" [class.current]="i === player.currentIndex()">
+              <button type="button" (click)="player.playTrack(t)" [attr.aria-label]="'Lire ' + t.title">
+                <span class="num" aria-hidden="true">{{ i + 1 }}</span>
+                <app-cover [seed]="t.id" [size]="32" [glow]="i === player.currentIndex()" />
+                <span class="qtitle">{{ t.title }}</span>
+              </button>
+            </li>
+          }
+        </ol>
+      </div>
+
+      <div class="np-title-row">
+        <div class="np-meta">
+          <h1 class="np-title">{{ track.title }}</h1>
+          <p class="file">{{ track.originalName }} · {{ format(track) }}</p>
+        </div>
+        <button
+          type="button"
+          id="fx-toggle-mobile"
+          class="fx-btn"
+          [class.active]="activeFxCount() > 0"
+          (click)="fxPanel.toggle()"
+          [attr.aria-expanded]="fxPanel.open()"
+          aria-controls="fx-panel"
+          [attr.aria-label]="'Effets (' + activeFxCount() + (activeFxCount() > 1 ? ' actifs)' : ' actif)')">
+          FX <span class="count">{{ activeFxCount() }}</span>
+        </button>
+      </div>
+      @if (fxTags().length > 0) {
+        <ul class="tags" aria-label="Effets actifs">
+          @for (tag of fxTags(); track $index) {
+            <li>{{ tag }}</li>
+          }
+        </ul>
+      }
+
+      <p class="crossfade-status" aria-live="polite">@if (player.crossfading()) {Fondu en cours…}</p>
+      <app-waveform />
+
+      <div class="np-controls">
+        <button type="button" class="icon-round small" [class.on]="player.shuffle()" (click)="player.toggleShuffle()" [attr.aria-pressed]="player.shuffle()" aria-label="Aléatoire">
+          <app-icon name="shuffle" />
+        </button>
+        <button type="button" class="icon-round big" (click)="player.previous()" aria-label="Piste précédente">
+          <app-icon name="previous" [size]="26" />
+        </button>
+        <button type="button" class="icon-round play" (click)="player.togglePlay()" [attr.aria-label]="player.isPlaying() ? 'Pause' : 'Lecture'">
+          <app-icon [name]="player.isPlaying() ? 'pause' : 'play'" [size]="32" />
+        </button>
+        <button type="button" class="icon-round big" (click)="player.next()" [disabled]="!player.hasNext()" aria-label="Piste suivante">
+          <app-icon name="next" [size]="26" />
+        </button>
+        <button type="button" class="icon-round small" [class.on]="player.repeat() !== 'off'" (click)="player.cycleRepeat()" [attr.aria-pressed]="player.repeat() !== 'off'" [attr.aria-label]="repeatLabel()">
+          <app-icon [name]="player.repeat() === 'one' ? 'repeat-one' : 'repeat'" />
+        </button>
+      </div>
+
+      <div class="np-volume">
+        <app-icon name="volume" [size]="18" />
+        <input type="range" min="0" max="1" step="0.01" aria-label="Volume" [value]="engine.volume()" (input)="onVolume($event)" />
+      </div>
+    } @else {
+      <p class="empty">Rien en cours de lecture.</p>
+      <a routerLink="/tracks">Aller à la bibliothèque</a>
+    }
+  </div>
+} @else {
 <div class="now-playing">
   <button type="button" class="btn-ghost collapse" (click)="collapse()">
     <app-icon name="chevron-down" />Réduire
@@ -57,3 +168,4 @@
     <a routerLink="/tracks">Aller à la bibliothèque</a>
   }
 </div>
+}

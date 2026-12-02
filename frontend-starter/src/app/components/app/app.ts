@@ -1,5 +1,5 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../shared/services/auth.service';
 import { PlayerService } from '../../shared/services/player.service';
 import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcuts.service';
@@ -12,6 +12,10 @@ import { AmbientBackgroundComponent } from '../ambient-background/ambient-backgr
 import { ToastHostComponent } from '../toast-host/toast-host';
 import { FxPanelService } from '../../shared/services/fx-panel.service';
 import { IconComponent } from '../../shared/components/icon/icon';
+import { TabBarComponent } from '../tab-bar/tab-bar';
+import { MiniPlayerComponent } from '../mini-player/mini-player';
+import { BreakpointService } from '../../shared/services/breakpoint.service';
+import { SessionService } from '../../shared/services/session.service';
 import { APP_NAME } from '../../shared/app-config';
 
 /**
@@ -20,7 +24,7 @@ import { APP_NAME } from '../../shared/app-config';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, PlayerBarComponent, FxPanelComponent, IconComponent, AmbientBackgroundComponent, ToastHostComponent],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, PlayerBarComponent, FxPanelComponent, IconComponent, AmbientBackgroundComponent, ToastHostComponent, TabBarComponent, MiniPlayerComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -30,7 +34,9 @@ export class AppComponent {
   readonly auth = inject(AuthService);
   /** État d'ouverture du panneau d'effets. */
   readonly fxPanel = inject(FxPanelService);
-  private readonly router = inject(Router);
+  /** Affichage mobile (≤ 720 px) : barre d'onglets et mini-lecteur. */
+  readonly breakpoint = inject(BreakpointService);
+  private readonly session = inject(SessionService);
   private readonly player = inject(PlayerService);
   private readonly shortcuts = inject(KeyboardShortcutsService);
   private readonly mediaSession = inject(MediaSessionService);
@@ -65,11 +71,7 @@ export class AppComponent {
 
   /** Déconnecte l'utilisateur, nettoie l'état local et redirige vers /login. */
   logout(): void {
-    console.debug('[AppComponent] Déconnexion effectuée');
-    this.fxPanel.close();
-    this.player.reset();
-    this.auth.logout();
-    void this.router.navigateByUrl('/login');
+    this.session.logout();
   }
 }
 

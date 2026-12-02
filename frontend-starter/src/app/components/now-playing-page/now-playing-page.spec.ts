@@ -15,6 +15,9 @@ import { WaveformService } from '../../shared/audio/waveform/waveform.service';
 import { Track } from '../../shared/models/track.model';
 import { routes } from '../../routes';
 import { authGuard } from '../../shared/guards/auth.guard';
+import { BreakpointService } from '../../shared/services/breakpoint.service';
+import { AudioEngineService } from '../../shared/audio/audio-engine.service';
+import { FxPanelService } from '../../shared/services/fx-panel.service';
 
 @Component({ template: '<p class="lib">lib</p>' })
 class DummyPageComponent {}
@@ -369,6 +372,325 @@ describe('NowPlayingPageComponent', () => {
       vi.spyOn(location, 'getState').mockReturnValue(null);
       const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       collapseBtn().click();
+      expect(nav).toHaveBeenCalledWith('/tracks');
+    });
+  });
+});
+
+
+/* ------------------------------------------------------------------ */
+/* UX2 — vue « En cours » mobile : onglets Pochette / Visuels / File   */
+/* ------------------------------------------------------------------ */
+
+describe('NowPlayingPageComponent (UX2 mobile)', () => {
+  let fixture: ComponentFixture<NowPlayingPageComponent>;
+  let el: HTMLElement;
+  let isMobile: ReturnType<typeof signal<boolean>>;
+  let queue: ReturnType<typeof signal<readonly Track[]>>;
+  let currentIndex: ReturnType<typeof signal<number>>;
+  let player: Record<string, ReturnType<typeof vi.fn> | ReturnType<typeof signal<unknown>> | unknown>;
+  let fns: Record<'togglePlay' | 'previous' | 'next' | 'toggleShuffle' | 'cycleRepeat' | 'playTrack', ReturnType<typeof vi.fn>>;
+  let repeat: ReturnType<typeof signal<'off' | 'all' | 'one'>>;
+  let hasNext: ReturnType<typeof signal<boolean>>;
+  let isPlaying: ReturnType<typeof signal<boolean>>;
+  let shuffle: ReturnType<typeof signal<boolean>>;
+
+  const render = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const tablist = () => el.querySelector('[role="tablist"]') as HTMLElement | null;
+  const tabs = () => Array.from(el.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
+  const tab = (label: string) => tabs().find((t) => t.textContent!.trim() === label)!;
+  const panel = (t: HTMLElement) => document.getElementById(t.getAttribute('aria-controls')!) as HTMLElement;
+  const key = (t: HTMLElement, k: string) => {
+    const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+    t.dispatchEvent(e);
+    return e;
+  };
+  const byLabel = (l: string) => el.querySelector(`button[aria-label="${l}"]`) as HTMLButtonElement | null;
+
+  const setup = async (opts: { mobile?: boolean; track?: boolean } = {}) => {
+    localStorage.clear();
+    isMobile = signal(opts.mobile ?? true);
+    queue = signal<readonly Track[]>(opts.track === false ? [] : [mk('a', 'Blues en La', 'blues.flac'), mk('b', 'Valse'), mk('c', 'Rock')]);
+    currentIndex = signal(opts.track === false ? -1 : 0);
+    repeat = signal<'off' | 'all' | 'one'>('off');
+    hasNext = signal(true);
+    isPlaying = signal(false);
+    shuffle = signal(false);
+    fns = {
+      togglePlay: vi.fn(),
+      previous: vi.fn(),
+      next: vi.fn(),
+      toggleShuffle: vi.fn(),
+      cycleRepeat: vi.fn(),
+      playTrack: vi.fn(),
+    };
+    player = {
+      queue,
+      currentIndex,
+      currentTrack: computed(() => queue()[currentIndex()] ?? null),
+      isPlaying,
+      playbackRate: signal(1),
+      currentTime: signal(0),
+      duration: signal(0),
+      currentBlob: signal<Blob | null>(null),
+      seek: vi.fn(),
+      crossfading: signal(false),
+      repeat,
+      shuffle,
+      hasNext,
+      ...fns,
+    };
+    TestBed.configureTestingModule({
+      imports: [NowPlayingPageComponent],
+      providers: [
+        provideRouter([{ path: 'tracks', component: DummyPageComponent }]),
+        { provide: PlayerService, useValue: player },
+        { provide: EqualizerService, useValue: { enabled: signal(true), gains: signal<readonly number[]>(FLAT), preset: signal('flat') } },
+        { provide: EffectsRackService, useValue: { slots: signal<readonly RackSlot[]>([]) } },
+        { provide: BreakpointService, useValue: { isMobile } },
+        {
+          provide: WaveformService,
+          useValue: { peaks: signal<Float32Array | null>(null), loading: signal(false), error: signal<string | null>(null) },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(NowPlayingPageComponent);
+    el = fixture.nativeElement;
+    document.body.appendChild(el);
+    await render();
+  };
+
+  afterEach(() => {
+    el?.remove();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('bureau : mise en page d’origine, pas d’onglets', async () => {
+    await setup({ mobile: false });
+    expect(tablist()).toBeNull();
+    expect(el.querySelector('section.visuals')).not.toBeNull();
+    expect(el.querySelector('#fx-toggle-mobile')).toBeNull();
+  });
+
+  it('mobile sans piste : message et lien vers la bibliothèque, pas d’onglets, bouton Réduire', async () => {
+    await setup({ track: false });
+    expect(el.textContent).toContain('Rien en cours de lecture.');
+    expect(tablist()).toBeNull();
+    expect(byLabel('Réduire')).not.toBeNull();
+  });
+
+  describe('onglets', () => {
+    it('tablist libellé avec 3 onglets Pochette / Visuels / File (type button)', async () => {
+      await setup();
+      expect(tablist()!.getAttribute('aria-label')?.trim()).toBeTruthy();
+      expect(tabs().map((t) => t.textContent!.trim())).toEqual(['Pochette', 'Visuels', 'File']);
+      for (const t of tabs()) expect(t.getAttribute('type')).toBe('button');
+      for (const t of tabs()) expect(tablist()!.contains(t)).toBe(true);
+    });
+
+    it('aria-controls pointe vers un tabpanel existant, qui renvoie à l’onglet par aria-labelledby', async () => {
+      await setup();
+      for (const t of tabs()) {
+        const p = panel(t);
+        expect(p, t.textContent!).not.toBeNull();
+        expect(p.getAttribute('role')).toBe('tabpanel');
+        expect(p.getAttribute('aria-labelledby')).toBe(t.id);
+      }
+    });
+
+    it('état initial : Pochette sélectionnée, roving tabindex, seul son panneau visible', async () => {
+      await setup();
+      expect(tabs().map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+      expect(tabs().map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+      expect(tabs().map((t) => panel(t).hidden)).toEqual([false, true, true]);
+      expect(panel(tab('Pochette')).querySelector('app-cover')).not.toBeNull();
+    });
+
+    it('clic sur un onglet : sélection, tabindex et panneau visible mis à jour', async () => {
+      await setup();
+      tab('File').click();
+      await render();
+      expect(tabs().map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true']);
+      expect(tabs().map((t) => t.getAttribute('tabindex'))).toEqual(['-1', '-1', '0']);
+      expect(tabs().map((t) => panel(t).hidden)).toEqual([true, true, false]);
+      expect(panel(tab('File')).querySelectorAll('ol li').length).toBe(3);
+    });
+
+    it('flèche droite : onglet suivant sélectionné et focalisé, avec bouclage', async () => {
+      await setup();
+      tab('Pochette').focus();
+      const e = key(tab('Pochette'), 'ArrowRight');
+      await render();
+      expect(e.defaultPrevented).toBe(true);
+      expect(tab('Visuels').getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(tab('Visuels'));
+      key(tab('Visuels'), 'ArrowRight');
+      await render();
+      key(tab('File'), 'ArrowRight');
+      await render();
+      expect(tab('Pochette').getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(tab('Pochette'));
+    });
+
+    it('flèche gauche : onglet précédent, avec bouclage', async () => {
+      await setup();
+      tab('Pochette').focus();
+      key(tab('Pochette'), 'ArrowLeft');
+      await render();
+      expect(tab('File').getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(tab('File'));
+      key(tab('File'), 'ArrowLeft');
+      await render();
+      expect(tab('Visuels').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('Début / Fin : premier / dernier onglet', async () => {
+      await setup();
+      key(tab('Pochette'), 'End');
+      await render();
+      expect(tab('File').getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(tab('File'));
+      key(tab('File'), 'Home');
+      await render();
+      expect(tab('Pochette').getAttribute('aria-selected')).toBe('true');
+      expect(document.activeElement).toBe(tab('Pochette'));
+    });
+
+    it('autres touches (Tab, Entrée, flèche bas) ignorées, sans preventDefault', async () => {
+      await setup();
+      for (const k of ['Tab', 'Enter', 'ArrowDown', 'a']) {
+        const e = key(tab('Pochette'), k);
+        expect(e.defaultPrevented, k).toBe(false);
+      }
+      await render();
+      expect(tab('Pochette').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('les identifiants d’onglets/panneaux sont uniques dans la page', async () => {
+      await setup();
+      const ids = [...tabs().map((t) => t.id), ...tabs().map((t) => t.getAttribute('aria-controls')!)];
+      for (const id of ids) expect(el.querySelectorAll(`[id="${id}"]`).length, id).toBe(1);
+    });
+
+    it('non-régression (APG) : le panneau Pochette sans élément focalisable devrait porter tabindex="0"', async () => {
+      await setup();
+      const p = panel(tab('Pochette'));
+      expect(p.querySelector('a, button, input, [tabindex]')).toBeNull();
+      expect(p.getAttribute('tabindex')).toBe('0');
+    });
+  });
+
+  describe('panneau Visuels', () => {
+    it('MilkDrop non rendu tant que l’onglet Visuels n’est pas actif', async () => {
+      await setup();
+      expect(el.querySelector('app-milkdrop')).toBeNull();
+      expect(el.querySelector('app-visualizer')).toBeNull();
+    });
+
+    it('rendu à l’activation, détruit en quittant l’onglet (pas de rendu en arrière-plan)', async () => {
+      await setup();
+      tab('Visuels').click();
+      await render();
+      expect(panel(tab('Visuels')).querySelector('app-milkdrop')).not.toBeNull();
+      expect(panel(tab('Visuels')).querySelector('[role="group"][aria-label="Type de visuel"]')).not.toBeNull();
+      tab('File').click();
+      await render();
+      expect(el.querySelector('app-milkdrop')).toBeNull();
+    });
+
+    it('bascule Classique dans l’onglet Visuels', async () => {
+      await setup();
+      tab('Visuels').click();
+      await render();
+      const classic = Array.from(el.querySelectorAll('[aria-label="Type de visuel"] button')).find(
+        (b) => b.textContent!.trim() === 'Classique',
+      ) as HTMLButtonElement;
+      classic.click();
+      await render();
+      expect(el.querySelector('app-milkdrop')).toBeNull();
+      expect(el.querySelector('app-visualizer')).not.toBeNull();
+      expect(classic.getAttribute('aria-pressed')).toBe('true');
+    });
+  });
+
+  describe('commandes', () => {
+    it('titre h1 unique et ligne fichier', async () => {
+      await setup();
+      expect(el.querySelectorAll('h1').length).toBe(1);
+      expect(el.querySelector('h1')!.textContent!.trim()).toBe('Blues en La');
+    });
+
+    it('mêmes aria-label que la barre de lecture et bons appels', async () => {
+      await setup();
+      byLabel('Piste précédente')!.click();
+      byLabel('Lecture')!.click();
+      byLabel('Piste suivante')!.click();
+      byLabel('Aléatoire')!.click();
+      byLabel('Répétition : désactivée')!.click();
+      expect(fns.previous).toHaveBeenCalledTimes(1);
+      expect(fns.togglePlay).toHaveBeenCalledTimes(1);
+      expect(fns.next).toHaveBeenCalledTimes(1);
+      expect(fns.toggleShuffle).toHaveBeenCalledTimes(1);
+      expect(fns.cycleRepeat).toHaveBeenCalledTimes(1);
+    });
+
+    it('Lecture ↔ Pause, aria-pressed aléatoire/répétition, libellés de répétition', async () => {
+      await setup();
+      isPlaying.set(true);
+      shuffle.set(true);
+      repeat.set('all');
+      await render();
+      expect(byLabel('Pause')).not.toBeNull();
+      expect(byLabel('Aléatoire')!.getAttribute('aria-pressed')).toBe('true');
+      expect(byLabel('Répétition : toute la file')!.getAttribute('aria-pressed')).toBe('true');
+      repeat.set('one');
+      await render();
+      expect(byLabel('Répétition : ce morceau')).not.toBeNull();
+    });
+
+    it('« Piste suivante » désactivé sans piste suivante', async () => {
+      await setup();
+      hasNext.set(false);
+      await render();
+      expect(byLabel('Piste suivante')!.disabled).toBe(true);
+    });
+
+    it('bouton FX #fx-toggle-mobile : aria-controls, aria-expanded, ouvre/ferme le panneau', async () => {
+      await setup();
+      const fx = TestBed.inject(FxPanelService);
+      const b = el.querySelector('#fx-toggle-mobile') as HTMLButtonElement;
+      expect(b.getAttribute('type')).toBe('button');
+      expect(b.getAttribute('aria-controls')).toBe('fx-panel');
+      expect(b.getAttribute('aria-expanded')).toBe('false');
+      expect(b.getAttribute('aria-label')).toBe('Effets (0 actif)');
+      b.click();
+      await render();
+      expect(fx.open()).toBe(true);
+      expect(b.getAttribute('aria-expanded')).toBe('true');
+      b.click();
+      expect(fx.open()).toBe(false);
+    });
+
+    it('volume : curseur libellé relié au moteur', async () => {
+      await setup();
+      const setVolume = vi.spyOn(TestBed.inject(AudioEngineService), 'setVolume').mockImplementation(() => undefined);
+      const r = el.querySelector('input[type="range"][aria-label="Volume"]') as HTMLInputElement;
+      r.value = '0.3';
+      r.dispatchEvent(new Event('input'));
+      expect(setVolume).toHaveBeenCalledWith(0.3);
+    });
+
+    it('« Réduire » : navigue vers /tracks sans historique', async () => {
+      await setup();
+      vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue(null);
+      const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      byLabel('Réduire')!.click();
       expect(nav).toHaveBeenCalledWith('/tracks');
     });
   });

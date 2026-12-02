@@ -728,3 +728,23 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - La lueur « en cours » restait affichée en pause.
   - Le fond ambiant faisait tourner une boucle sans analyser.
 * **Vérifications :** 77 tests ajoutés, dont le calcul du contraste dans le pire cas (halos superposés sous le verre : au moins 4,79:1). Frontend : 1880 tests sur 1880 réussis, et `ng build` réussit. Vérifié dans le navigateur, avec un serveur de vérification séparé, car le `ng serve` de l'utilisateur ne se mettait plus à jour.
+
+## UX2 — Interface mobile (mini-lecteur, onglets, feuille d'actions)
+
+* **Modifications apportées :**
+  - `shared/services/breakpoint.service.ts` : signal `isMobile` (`matchMedia('(max-width: 720px)')`). `shared/services/session.service.ts` : la déconnexion ferme le panneau FX, vide le lecteur, puis renvoie vers `/login`.
+  - `components/tab-bar/` : une barre d'onglets en bas d'écran (Bibliothèque, Playlists, Studio, Profil), en verre, avec des cibles de 44 px. `components/mini-player/` : un mini-lecteur au-dessus des onglets, avec pochette, titre, barre de progression et lecture/pause, qui ouvre la vue « En cours ».
+  - Coque (`app`) : en mobile, la barre de lecture complète est remplacée par le dock (mini-lecteur et onglets). Le dock reçoit `inert` quand un panneau recouvre la page.
+  - `tracks-page` : une liste mobile (pochette, titre et taille) et une feuille d'actions dans un `<dialog>` natif : lire maintenant, lire ensuite, ajouter à une playlist, ouvrir dans le Studio, renommer, supprimer.
+  - `now-playing-page` : une vue mobile plein écran avec les onglets Pochette, Visuels et File (motif `tablist` au clavier), la forme d'onde, les commandes de lecture et le volume.
+  - `profile-page` : bouton « Se déconnecter ». `shared/audio/active-effects.service.ts` : liste des effets actifs, partagée par le bouton « FX · n ». `player-bar/repeat-label.ts` : libellés de répétition partagés.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Avec Échap, le panneau FX se fermait mais laissait la page `inert`, et le focus partait sur un bouton caché en mobile. L'attribut est maintenant retiré, et le focus revient sur le bouton FX visible.
+  - Après une suppression depuis la feuille d'actions, le focus était perdu. Il va maintenant à la ligne voisine, à l'état vide ou au titre.
+  - La feuille d'actions restait ouverte quand on repassait en largeur bureau.
+  - Le dock restait atteignable au clavier sous un panneau ouvert.
+  - Le panneau « Pochette » n'était pas focusable alors qu'il est la cible de l'onglet.
+* **Défauts trouvés à la vérification dans le navigateur (375 × 812), puis corrigés :**
+  - L'en-tête de la bibliothèque débordait (page de 434 px de large). Le navigateur dézoomait alors, ce qui faisait disparaître le mini-lecteur et les onglets. L'en-tête passe en colonne, la recherche et le bouton d'import partagent la ligne, « Actualiser » est masqué en mobile, et `overflow-x: clip` sert de garde-fou.
+  - Dans la vue « En cours », les commandes de lecture tombaient sous la barre d'onglets. La pochette est maintenant bornée à 26 % de la hauteur d'écran, et les espacements ont été resserrés : la pochette, le titre, la forme d'onde, les commandes et le volume tiennent sans défiler.
+* **Vérifications :** 112 tests ajoutés. Frontend : 1992 tests sur 1992 réussis, et `ng build` réussit. Vérifié dans le navigateur en 375 × 812 : la liste, la feuille d'actions, le mini-lecteur, les onglets et la vue « En cours ».

@@ -15,6 +15,7 @@ import { AuthService } from '../../shared/services/auth.service';
 import { PlaylistService } from '../../shared/playlists/playlist.service';
 import { Playlist } from '../../shared/playlists/playlist';
 import { User } from '../../shared/models/user.model';
+import { BreakpointService } from '../../shared/services/breakpoint.service';
 
 const t = (id: string): Track => ({
   id,
@@ -1083,5 +1084,329 @@ describe('garde-fou UX1 : MatSnackBar retiré du code de production', () => {
       .filter((p) => /MatSnackBar|snack-bar/.test(readFileSync(p, 'utf8')))
       .map((p) => relative(root, p));
     expect(offenders).toEqual([]);
+  });
+});
+
+
+/* ------------------------------------------------------------------ */
+/* UX2 — bibliothèque mobile : liste et panneau d’actions              */
+/* ------------------------------------------------------------------ */
+
+describe('TracksPageComponent (UX2 mobile)', () => {
+  let fixture: ComponentFixture<TracksPageComponent>;
+  let el: HTMLElement;
+  let isMobile: ReturnType<typeof signal<boolean>>;
+  let lib: Track[];
+  let trackService: { list: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; upload: ReturnType<typeof vi.fn> };
+  let player: {
+    currentTrack: ReturnType<typeof signal<Track | null>>;
+    isPlaying: ReturnType<typeof signal<boolean>>;
+    shuffle: ReturnType<typeof signal<boolean>>;
+    playTrack: ReturnType<typeof vi.fn>;
+    enqueue: ReturnType<typeof vi.fn>;
+    removeFromQueue: ReturnType<typeof vi.fn>;
+  };
+  let confirmMock: ReturnType<typeof vi.fn>;
+  const originalConfirm = window.confirm;
+
+  const render = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise<void>((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+  };
+  const sheet = () => el.querySelector('dialog.action-sheet') as HTMLDialogElement;
+  const sheetOpen = () => sheet().hasAttribute('open');
+  const more = (title: string) => el.querySelector(`button[aria-label="Actions pour ${title}"]`) as HTMLButtonElement | null;
+  const sheetBtn = (text: string) =>
+    Array.from(sheet().querySelectorAll('button')).find((b) => b.textContent!.trim().startsWith(text)) as HTMLButtonElement;
+  const rows = () => Array.from(el.querySelectorAll('ul.track-list > li')) as HTMLLIElement[];
+  const openSheet = async (title: string) => {
+    const b = more(title)!;
+    b.focus();
+    b.click();
+    await render();
+    return b;
+  };
+
+  const setup = async (opts: { mobile?: boolean; items?: Track[] } = {}) => {
+    isMobile = signal(opts.mobile ?? true);
+    lib = opts.items ?? [mk('a'), mk('b'), mk('c')];
+    trackService = {
+      list: vi.fn(() => of({ items: lib, page: 1, limit: 20, total: lib.length, pages: 1 })),
+      delete: vi.fn((id: string) => {
+        lib = lib.filter((x) => x.id !== id);
+        return of(undefined);
+      }),
+      upload: vi.fn(),
+    };
+    player = {
+      currentTrack: signal<Track | null>(null),
+      isPlaying: signal(false),
+      shuffle: signal(false),
+      playTrack: vi.fn(),
+      enqueue: vi.fn(),
+      removeFromQueue: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      imports: [TracksPageComponent],
+      providers: [
+        { provide: TrackService, useValue: trackService },
+        { provide: PlayerService, useValue: player },
+        { provide: NotificationService, useValue: { show: vi.fn() } },
+        { provide: RECORD_STORE, useValue: new InMemoryRecordStore() },
+        { provide: AuthService, useValue: { currentUser: signal<User | null>({ id: 'u1', name: 'A', email: 'a@x.fr', createdAt: '' }) } },
+        { provide: BreakpointService, useValue: { isMobile } },
+      ],
+    });
+    fixture = TestBed.createComponent(TracksPageComponent);
+    el = fixture.nativeElement;
+    await render();
+    await render();
+  };
+
+  beforeEach(() => {
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    confirmMock = vi.fn(() => true);
+    window.confirm = confirmMock as unknown as typeof window.confirm;
+  });
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    window.confirm = originalConfirm;
+  });
+
+  describe('liste', () => {
+    it('mobile : liste ul/li (pas de tableau), une ligne par piste', async () => {
+      await setup();
+      expect(el.querySelector('table')).toBeNull();
+      expect(rows().length).toBe(3);
+      expect(el.querySelector('ul.track-list')!.getAttribute('aria-label')?.trim()).toBeTruthy();
+      expect(rows().map((r) => r.querySelector('.track-title')!.textContent!.trim())).toEqual(['Titre a', 'Titre b', 'Titre c']);
+    });
+
+    it('bureau : le tableau d’origine est toujours rendu, sans liste mobile', async () => {
+      await setup({ mobile: false });
+      expect(el.querySelector('table.tracks-table')).not.toBeNull();
+      expect(el.querySelector('ul.track-list')).toBeNull();
+      expect(more('Titre a')).toBeNull();
+      expect(el.querySelector('button[aria-label="Lire Titre a"]')).not.toBeNull();
+    });
+
+    it('bascule bureau → mobile en direct', async () => {
+      await setup({ mobile: false });
+      isMobile.set(true);
+      await render();
+      expect(el.querySelector('table')).toBeNull();
+      expect(rows().length).toBe(3);
+    });
+
+    it('aria-current="true" sur la piste en cours et elle seule', async () => {
+      await setup();
+      expect(rows().some((r) => r.hasAttribute('aria-current'))).toBe(false);
+      player.currentTrack.set(lib[1]);
+      await render();
+      expect(rows().map((r) => r.getAttribute('aria-current'))).toEqual([null, 'true', null]);
+      expect(rows()[1].classList.contains('active')).toBe(true);
+    });
+
+    it('bouton « Actions pour <titre> » par piste, type button, aria-haspopup="dialog", icône décorative', async () => {
+      await setup();
+      for (const t of lib) {
+        const b = more(t.title)!;
+        expect(b, t.title).not.toBeNull();
+        expect(b.getAttribute('type')).toBe('button');
+        expect(b.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(b.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+      }
+    });
+  });
+
+  describe('panneau d’actions', () => {
+    it('fermé au départ ; « ⋯ » ouvre le dialog (showModal) titré par le h2 du morceau', async () => {
+      await setup();
+      expect(sheetOpen()).toBe(false);
+      const showModal = vi.fn(() => sheet().setAttribute('open', ''));
+      Object.defineProperty(sheet(), 'showModal', { value: showModal, configurable: true });
+      await openSheet('Titre b');
+      expect(showModal).toHaveBeenCalledTimes(1);
+      expect(sheetOpen()).toBe(true);
+      const id = sheet().getAttribute('aria-labelledby')!;
+      const h2 = el.querySelector(`#${id}`)!;
+      expect(h2.tagName).toBe('H2');
+      expect(sheet().contains(h2)).toBe(true);
+      expect(h2.textContent!.trim()).toBe('Titre b');
+    });
+
+    it('repli sur l’attribut open sans showModal/close', async () => {
+      await setup();
+      Object.defineProperty(sheet(), 'showModal', { value: undefined, configurable: true });
+      Object.defineProperty(sheet(), 'close', { value: undefined, configurable: true });
+      await openSheet('Titre a');
+      expect(sheetOpen()).toBe(true);
+      sheetBtn('Annuler').click();
+      await render();
+      expect(sheetOpen()).toBe(false);
+    });
+
+    it('actions : Lire maintenant, Ajouter à la file, Ajouter à une playlist, Supprimer, Annuler ; aria-label existants conservés', async () => {
+      await setup();
+      await openSheet('Titre a');
+      const q = (l: string) => sheet().querySelector(`button[aria-label="${l}"]`) as HTMLButtonElement | null;
+      expect(q('Lire Titre a')!.textContent).toContain('Lire maintenant');
+      expect(q('Ajouter Titre a à la file')!.textContent).toContain('Ajouter à la file');
+      expect(q('Ajouter Titre a à une playlist')!.textContent).toContain('Ajouter à une playlist');
+      expect(q('Supprimer Titre a')!.textContent).toContain('Supprimer');
+      expect(sheetBtn('Annuler')).toBeDefined();
+      for (const b of Array.from(sheet().querySelectorAll('button'))) expect(b.getAttribute('type')).toBe('button');
+    });
+
+    it('Lire maintenant → playTrack(piste), panneau fermé, focus rendu au « ⋯ »', async () => {
+      await setup();
+      const origin = await openSheet('Titre b');
+      sheetBtn('Lire maintenant').focus();
+      sheetBtn('Lire maintenant').click();
+      await render();
+      expect(player.playTrack).toHaveBeenCalledWith(lib[1]);
+      expect(sheetOpen()).toBe(false);
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('Ajouter à la file → enqueue(piste), panneau fermé, focus rendu au « ⋯ »', async () => {
+      await setup();
+      const origin = await openSheet('Titre c');
+      sheetBtn('Ajouter à la file').click();
+      await render();
+      expect(player.enqueue).toHaveBeenCalledWith(lib[2]);
+      expect(player.playTrack).not.toHaveBeenCalled();
+      expect(sheetOpen()).toBe(false);
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('Ajouter à une playlist → panneau fermé, fenêtre playlist ouverte pour cette piste ; à sa fermeture, focus au « ⋯ »', async () => {
+      await setup();
+      const origin = await openSheet('Titre b');
+      sheetBtn('Ajouter à une playlist').click();
+      await render();
+      expect(sheetOpen()).toBe(false);
+      const pd = el.querySelector('dialog.playlist-dialog') as HTMLDialogElement;
+      expect(pd.hasAttribute('open')).toBe(true);
+      expect(pd.textContent).toContain('Morceau : Titre b');
+      (pd.querySelector('button[aria-label="Fermer"]') as HTMLButtonElement).click();
+      await render();
+      expect(pd.hasAttribute('open')).toBe(false);
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('Annuler ferme sans action et rend le focus au « ⋯ »', async () => {
+      await setup();
+      const origin = await openSheet('Titre a');
+      sheetBtn('Annuler').click();
+      await render();
+      expect(sheetOpen()).toBe(false);
+      expect(player.playTrack).not.toHaveBeenCalled();
+      expect(trackService.delete).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('Échap (événement cancel) : preventDefault, fermeture, focus rendu au « ⋯ »', async () => {
+      await setup();
+      const origin = await openSheet('Titre a');
+      const e = new Event('cancel', { cancelable: true });
+      sheet().dispatchEvent(e);
+      await render();
+      expect(e.defaultPrevented).toBe(true);
+      expect(sheetOpen()).toBe(false);
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('clic sur le fond (le dialog lui-même) ferme ; clic dans le contenu ne ferme pas', async () => {
+      await setup();
+      const origin = await openSheet('Titre a');
+      (sheet().querySelector('h2') as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await render();
+      expect(sheetOpen()).toBe(true);
+      sheet().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await render();
+      expect(sheetOpen()).toBe(false);
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('Supprimer : confirmation, suppression, panneau fermé, focus au « ⋯ » suivant', async () => {
+      await setup();
+      await openSheet('Titre a');
+      sheetBtn('Supprimer').click();
+      await render();
+      expect(confirmMock).toHaveBeenCalledWith('Supprimer définitivement "Titre a" ?');
+      expect(trackService.delete).toHaveBeenCalledWith('a');
+      expect(player.removeFromQueue).toHaveBeenCalledWith('a');
+      expect(sheetOpen()).toBe(false);
+      expect(rows().length).toBe(2);
+      expect(document.activeElement).toBe(more('Titre b'));
+    });
+
+    it('Supprimer le dernier de la liste : focus au « ⋯ » précédent (devenu dernier)', async () => {
+      await setup();
+      await openSheet('Titre c');
+      sheetBtn('Supprimer').click();
+      await render();
+      expect(trackService.delete).toHaveBeenCalledWith('c');
+      expect(document.activeElement).toBe(more('Titre b'));
+    });
+
+    it('Supprimer annulé : rien n’est supprimé, focus rendu au « ⋯ » d’origine', async () => {
+      await setup();
+      confirmMock.mockReturnValue(false);
+      const origin = await openSheet('Titre b');
+      sheetBtn('Supprimer').click();
+      await render();
+      expect(trackService.delete).not.toHaveBeenCalled();
+      expect(sheetOpen()).toBe(false);
+      expect(document.activeElement).toBe(origin);
+    });
+
+    it('le panneau fait partie de l’hôte du composant (retiré avec lui lors d’un changement de page)', async () => {
+      await setup();
+      await openSheet('Titre a');
+      expect(el.contains(sheet())).toBe(true);
+      expect(sheet().parentElement!.closest('dialog')).toBeNull();
+    });
+
+    it('non-régression : supprimer l’unique morceau laisse le focus sur <body> (aucune cible de repli)', async () => {
+      await setup({ items: [mk('a')] });
+      await openSheet('Titre a');
+      sheetBtn('Supprimer').click();
+      await render();
+      await render();
+      expect(trackService.delete).toHaveBeenCalledWith('a');
+      expect(el.querySelector('.empty-state')).not.toBeNull();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(el.contains(document.activeElement)).toBe(true);
+    });
+
+    it('non-régression : après un échec de suppression (500), un « Actualiser » ultérieur vole le focus vers un « ⋯ »', async () => {
+      await setup();
+      const pending = new Subject<void>();
+      trackService.delete.mockReturnValue(pending);
+      await openSheet('Titre b');
+      sheetBtn('Supprimer').click();
+      await render();
+      pending.error({ status: 500 });
+      await render();
+      const refresh = Array.from(el.querySelectorAll('button')).find((b) => b.textContent!.trim() === 'Actualiser') as HTMLButtonElement;
+      refresh.focus();
+      refresh.click();
+      await render();
+      expect(document.activeElement).toBe(refresh);
+    });
+
+    it('non-régression : le panneau reste ouvert (modal) quand l’affichage repasse en bureau, alors que son bouton d’origine a disparu', async () => {
+      await setup();
+      await openSheet('Titre a');
+      isMobile.set(false);
+      await render();
+      expect(sheetOpen()).toBe(false);
+    });
   });
 });

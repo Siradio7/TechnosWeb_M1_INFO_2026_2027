@@ -1,0 +1,19 @@
+@if (!onNowPlaying() && player.currentTrack(); as track) {
+  <section class="mini-player" aria-label="Lecteur audio">
+    <a class="main" routerLink="/now-playing" [attr.aria-label]="'Afficher la lecture en cours : ' + track.title">
+      <app-cover [seed]="track.id" [size]="44" [glow]="player.isPlaying()" />
+      <span class="text">
+        <b class="title">{{ track.title }}</b>
+        <span class="sub">{{ subtitle() }}</span>
+      </span>
+    </a>
+    <button
+      type="button"
+      class="play"
+      (click)="player.togglePlay()"
+      [attr.aria-label]="player.isPlaying() ? 'Pause' : 'Lecture'">
+      <app-icon [name]="player.isPlaying() ? 'pause' : 'play'" [size]="20" />
+    </button>
+    <div class="progress" aria-hidden="true"><div class="fill" [style.width.%]="progress()"></div></div>
+  </section>
+}

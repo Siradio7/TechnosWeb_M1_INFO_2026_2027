@@ -66,6 +66,12 @@ export class FxPanelComponent implements AfterViewInit {
   /** Échap : ferme le panneau et rend le focus au bouton FX. */
   onEscape(): void {
     this.fxPanel.close();
-    document.getElementById('fx-toggle')?.focus();
+    // Le bouton FX mobile est dans <main>, encore inerte jusqu'au prochain rendu de la coque, et un focus()
+    // sur un élément inerte est ignoré. Le panneau étant fermé, la coque retirera « inert » : on le fait dès
+    // maintenant pour pouvoir rendre le focus tout de suite.
+    for (const el of Array.from(document.querySelectorAll('[inert]'))) el.removeAttribute('inert');
+    // Bouton FX visible : celui de la barre de lecture (bureau) ou de la vue « En cours » (mobile).
+    const toggles = Array.from(document.querySelectorAll<HTMLElement>('[aria-controls="fx-panel"]'));
+    (toggles.find((el) => el.getClientRects().length > 0) ?? document.getElementById('fx-toggle'))?.focus();
   }
 }

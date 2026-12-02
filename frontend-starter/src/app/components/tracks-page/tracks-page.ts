@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HttpEvent, HttpEventType } from '@angular/common/http';
@@ -8,6 +8,7 @@ import { PlayerService } from '../../shared/services/player.service';
 import { IconComponent } from '../../shared/components/icon/icon';
 import { CoverComponent } from '../../shared/components/cover/cover';
 import { NotificationService } from '../../shared/services/notification.service';
+import { BreakpointService } from '../../shared/services/breakpoint.service';
 import { PlaylistService } from '../../shared/playlists/playlist.service';
 import { PLAYLIST_NAME_MAX, Playlist } from '../../shared/playlists/playlist';
 
@@ -52,6 +53,9 @@ export class TracksPageComponent {
   private readonly notifications = inject(NotificationService);
   readonly player = inject(PlayerService);
   readonly playlists = inject(PlaylistService);
+  /** Affichage mobile : liste et panneau d'actions à la place du tableau. */
+  readonly breakpoint = inject(BreakpointService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Les requêtes en cours sont annulées si l'on quitte la page : aucun effet sur un composant détruit. */
   private readonly destroyRef = inject(DestroyRef);
 
@@ -94,6 +98,18 @@ export class TracksPageComponent {
   readonly playlistResult = signal('');
   readonly playlistError = signal('');
 
+  // Panneau d'actions mobile (bottom sheet)
+  private readonly actionSheet = viewChild<ElementRef<HTMLDialogElement>>('actionSheet');
+  private readonly mobileList = viewChild<ElementRef<HTMLUListElement>>('mobileList');
+  /** Piste dont le panneau d'actions est ouvert. */
+  readonly sheetTarget = signal<Track | null>(null);
+  /** Bouton « ⋯ » d'origine (pour restituer le focus). */
+  private sheetOrigin: HTMLElement | null = null;
+  /** Position du bouton « ⋯ » à refocaliser après le rechargement consécutif à une suppression. */
+  private focusAfterLoad: number | null = null;
+  /** Piste supprimée depuis le panneau d'actions (pour vérifier que la suppression a bien eu lieu). */
+  private focusAfterDeleteId: string | null = null;
+
   // État du formulaire d'upload et progression
   readonly title = new FormControl('', { nonNullable: true });
   file?: File;
@@ -105,6 +121,10 @@ export class TracksPageComponent {
   constructor() {
     this.load();
     this.destroyRef.onDestroy(() => this.clearPlaylistCloseTimer());
+    // Retour en affichage bureau (rotation, fenêtre agrandie) : le panneau d'actions mobile n'a plus de sens.
+    effect(() => {
+      if (!this.breakpoint.isMobile()) untracked(() => this.closeSheet(false));
+    });
   }
 
   /**
@@ -163,6 +183,7 @@ export class TracksPageComponent {
         this.pages.set(response.pages);
         this.total.set(response.total);
         this.loading.set(false);
+        this.restoreFocusAfterDelete();
       },
       error: (error: { error?: { message?: string } }) => {
         console.error('[TracksPage] Chargement impossible', error);
@@ -361,10 +382,14 @@ export class TracksPageComponent {
 
   /** Ouvre la fenêtre « Ajouter à une playlist » pour une piste (focus rendu au bouton d'origine). */
   openAddToPlaylist(track: Track, event: Event): void {
+    this.showPlaylistDialog(track, event.currentTarget instanceof HTMLElement ? event.currentTarget : null);
+  }
+
+  private showPlaylistDialog(track: Track, origin: HTMLElement | null): void {
     const dialog = this.playlistDialog()?.nativeElement;
     if (!dialog || dialog.open) return;
     this.clearPlaylistCloseTimer();
-    this.playlistOrigin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.playlistOrigin = origin;
     this.playlistTarget.set(track);
     this.newPlaylistName.set('');
     this.playlistResult.set('');
@@ -454,6 +479,100 @@ export class TracksPageComponent {
     } finally {
       this.playlistBusy.set(false);
     }
+  }
+
+  /** Ouvre le panneau d'actions mobile d'une piste depuis son bouton « ⋯ ». */
+  openSheet(track: Track, event: Event): void {
+    const dialog = this.actionSheet()?.nativeElement;
+    if (!dialog || dialog.open) return;
+    this.sheetOrigin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.sheetTarget.set(track);
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
+  /** Ferme le panneau d'actions ; rend le focus au bouton « ⋯ » d'origine si demandé. */
+  closeSheet(restoreFocus = true): void {
+    const dialog = this.actionSheet()?.nativeElement;
+    if (dialog) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+    this.sheetTarget.set(null);
+    const origin = this.sheetOrigin;
+    this.sheetOrigin = null;
+    if (restoreFocus && origin?.isConnected) origin.focus();
+  }
+
+  /** Échap : passe par closeSheet pour restituer le focus. */
+  onSheetCancel(event: Event): void {
+    event.preventDefault();
+    this.closeSheet();
+  }
+
+  /** Clic sur le fond assombri (hors du contenu du panneau) : fermeture. */
+  onSheetClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) this.closeSheet();
+  }
+
+  /** Lance la lecture de la piste du panneau. */
+  sheetPlay(track: Track): void {
+    this.closeSheet();
+    this.player.playTrack(track);
+  }
+
+  /** Ajoute la piste du panneau à la file. */
+  sheetEnqueue(track: Track): void {
+    this.closeSheet();
+    this.player.enqueue(track);
+  }
+
+  /** Ouvre la fenêtre « Ajouter à une playlist » ; le focus reviendra au bouton « ⋯ ». */
+  sheetAddToPlaylist(track: Track): void {
+    const origin = this.sheetOrigin;
+    this.closeSheet(false);
+    this.showPlaylistDialog(track, origin);
+  }
+
+  /** Supprime la piste du panneau (même logique et confirmation que sur bureau). */
+  sheetDelete(track: Track): void {
+    const index = this.filteredTracks().indexOf(track);
+    this.closeSheet();
+    this.focusAfterLoad = index;
+    this.focusAfterDeleteId = track.id;
+    this.deleteTrack(track);
+    // Suppression annulée ou refusée : rien à refocaliser après un rechargement.
+    if (this.deletingTrackId() !== track.id) {
+      this.focusAfterLoad = null;
+      this.focusAfterDeleteId = null;
+    }
+  }
+
+  /** Après une suppression depuis le panneau : focus sur le bouton « ⋯ » suivant (ou le dernier). */
+  private restoreFocusAfterDelete(): void {
+    const index = this.focusAfterLoad;
+    const deletedId = this.focusAfterDeleteId;
+    this.focusAfterLoad = null;
+    this.focusAfterDeleteId = null;
+    if (index === null) return;
+    // La suppression a échoué (la piste est toujours là) : un rechargement ultérieur ne doit pas voler le focus.
+    if (deletedId && this.tracks().some((t) => t.id === deletedId)) return;
+    setTimeout(() => {
+      const host = this.host.nativeElement as HTMLElement;
+      const buttons = this.mobileList()?.nativeElement.querySelectorAll<HTMLElement>('.more-btn');
+      if (buttons?.length) {
+        buttons[Math.min(index, buttons.length - 1)].focus();
+        return;
+      }
+      // Plus aucun morceau : focus sur l'action de l'état vide, sinon sur le titre de la page.
+      const fallback =
+        host.querySelector<HTMLElement>('.empty-state button') ?? host.querySelector<HTMLElement>('h1');
+      if (fallback && fallback.tagName === 'H1') fallback.setAttribute('tabindex', '-1');
+      fallback?.focus();
+    });
   }
 
   /** Formate une taille en octets en Mo ou Ko lisible. */

@@ -36,3 +36,8 @@
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }
 }
+
+/* Mobile : au-dessus du mini-lecteur et de la barre d'onglets. */
+@media (max-width: 720px) {
+  :host { right: 12px; left: 12px; width: auto; bottom: calc(140px + env(safe-area-inset-bottom)); }
+}

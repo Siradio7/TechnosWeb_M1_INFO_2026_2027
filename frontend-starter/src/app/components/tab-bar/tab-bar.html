@@ -1,0 +1,12 @@
+<nav class="tab-bar" aria-label="Navigation principale">
+  <ul>
+    @for (tab of tabs; track tab.path) {
+      <li>
+        <a [routerLink]="tab.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+          <app-icon [name]="tab.icon" [size]="22" />
+          <span>{{ tab.label }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+</nav>

@@ -184,3 +184,8 @@ audio { width: 100%; }
 
 /* Message de confirmation (couleur de succès du thème, contraste AA). */
 .success-message { color: var(--color-success); font-weight: 600; }
+
+
+/* Aucun débordement horizontal : sur mobile, un élément trop large fait dézoomer toute la page
+   (le mini-lecteur et les onglets passaient alors sous le bas de l'écran). `clip` ne crée pas de conteneur de défilement. */
+html, body { overflow-x: clip; }

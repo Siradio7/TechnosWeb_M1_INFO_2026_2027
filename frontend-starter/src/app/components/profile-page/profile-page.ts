@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../shared/services/auth.service';
+import { SessionService } from '../../shared/services/session.service';
 
 /**
  * Composant de consultation et modification du profil utilisateur.
@@ -14,6 +15,7 @@ import { AuthService } from '../../shared/services/auth.service';
 })
 export class ProfilePageComponent {
   readonly auth = inject(AuthService);
+  private readonly session = inject(SessionService);
 
   readonly success = signal('');
   readonly error = signal('');
@@ -51,6 +53,11 @@ export class ProfilePageComponent {
         this.loading.set(false);
       },
     });
+  }
+
+  /** Déconnexion (même comportement que le bouton du menu latéral). */
+  logout(): void {
+    this.session.logout();
   }
 
   save(): void {

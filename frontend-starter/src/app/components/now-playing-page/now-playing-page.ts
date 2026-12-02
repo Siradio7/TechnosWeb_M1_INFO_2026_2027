@@ -1,12 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { formatRate } from '../../shared/audio/format-rate';
 import { PlayerService } from '../../shared/services/player.service';
-import { EqualizerService } from '../../shared/audio/equalizer.service';
-import { EffectsRackService } from '../../shared/audio/effects-rack.service';
-import { EFFECT_REGISTRY } from '../../shared/audio/effects/effect-registry';
-import { EQ_PRESETS } from '../../shared/audio/effects/equalizer-bands';
+import { ActiveEffectsService } from '../../shared/audio/active-effects.service';
+import { AudioEngineService } from '../../shared/audio/audio-engine.service';
+import { FxPanelService } from '../../shared/services/fx-panel.service';
+import { BreakpointService } from '../../shared/services/breakpoint.service';
+import { repeatLabel } from '../player-bar/repeat-label';
 import { IconComponent } from '../../shared/components/icon/icon';
 import { CoverComponent } from '../../shared/components/cover/cover';
 import { VisualizerComponent } from '../visualizer/visualizer';
@@ -26,6 +26,10 @@ function readVisualMode(): VisualMode {
   }
 }
 
+/** Onglet de la vue mobile. */
+export type MobileTab = 'cover' | 'visuals' | 'queue';
+const MOBILE_TABS: readonly MobileTab[] = ['cover', 'visuals', 'queue'];
+
 /** Vue plein écran « En cours de lecture » : piste, effets actifs, visualiseur et file d'attente. */
 @Component({
   selector: 'app-now-playing-page',
@@ -35,8 +39,11 @@ function readVisualMode(): VisualMode {
 })
 export class NowPlayingPageComponent {
   readonly player = inject(PlayerService);
-  private readonly equalizer = inject(EqualizerService);
-  private readonly rack = inject(EffectsRackService);
+  private readonly activeEffects = inject(ActiveEffectsService);
+  readonly engine = inject(AudioEngineService);
+  readonly fxPanel = inject(FxPanelService);
+  /** Affichage mobile (≤ 720 px) : mise en page plein écran avec onglets. */
+  readonly breakpoint = inject(BreakpointService);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
 
@@ -52,20 +59,36 @@ export class NowPlayingPageComponent {
     }
   }
 
-  /** Étiquettes des effets actifs (preset d'égaliseur puis slots actifs). */
-  readonly fxTags = computed(() => {
-    const tags: string[] = [];
-    const rate = this.player.playbackRate();
-    if (rate !== 1) tags.push(`Vitesse ${formatRate(rate)}`);
-    if (this.equalizer.enabled() && this.equalizer.gains().some((g) => g !== 0)) {
-      const p = this.equalizer.preset();
-      tags.push(`EQ ${p === 'custom' ? 'Personnalisé' : EQ_PRESETS[p].label}`);
-    }
-    for (const s of this.rack.slots()) {
-      if (s.enabled) tags.push(EFFECT_REGISTRY[s.kind].label);
-    }
-    return tags;
-  });
+  /** Étiquettes des effets actifs (vitesse, preset d'égaliseur puis slots actifs). */
+  readonly fxTags = this.activeEffects.tags;
+  /** Nombre d'effets actifs (même calcul que le bouton FX de la barre de lecture). */
+  readonly activeFxCount = this.activeEffects.count;
+  /** Libellé du mode de répétition (identique à la barre de lecture). */
+  readonly repeatLabel = computed(() => repeatLabel(this.player.repeat()));
+
+  /** Onglets mobiles et onglet actif. */
+  readonly mobileTabs = MOBILE_TABS;
+  readonly mobileTab = signal<MobileTab>('cover');
+  readonly tabLabels: Record<MobileTab, string> = { cover: 'Pochette', visuals: 'Visuels', queue: 'File' };
+
+  /** Flèches gauche/droite (et Début/Fin) : passe à l'onglet voisin et lui donne le focus. */
+  onTabKeydown(event: KeyboardEvent): void {
+    const i = MOBILE_TABS.indexOf(this.mobileTab());
+    let next: number;
+    if (event.key === 'ArrowRight') next = (i + 1) % MOBILE_TABS.length;
+    else if (event.key === 'ArrowLeft') next = (i - 1 + MOBILE_TABS.length) % MOBILE_TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = MOBILE_TABS.length - 1;
+    else return;
+    event.preventDefault();
+    const tab = MOBILE_TABS[next];
+    this.mobileTab.set(tab);
+    document.getElementById(`np-tab-${tab}`)?.focus();
+  }
+
+  onVolume(event: Event): void {
+    this.engine.setVolume(Number((event.target as HTMLInputElement).value));
+  }
 
   /** Format lisible (extension ou sous-type MIME). */
   format(track: Track): string {

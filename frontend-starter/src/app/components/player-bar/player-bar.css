@@ -118,3 +118,8 @@ button:focus-visible, input:focus-visible, .meta:focus-visible, .shortcuts summa
 }
 .rate-badge:hover { color: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 .rate-badge:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+/* Mobile : le mini-lecteur remplace la barre complète. */
+@media (max-width: 720px) {
+  .player-bar { display: none; }
+}

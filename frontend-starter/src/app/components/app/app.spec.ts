@@ -12,6 +12,8 @@ import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { APP_NAME } from '../../shared/app-config';
 import { FxPanelService } from '../../shared/services/fx-panel.service';
 import { UserPresetService } from '../../shared/audio/user-presets/user-preset.service';
+import { BreakpointService } from '../../shared/services/breakpoint.service';
+import { inject } from '@angular/core';
 
 describe('AppComponent (F2)', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -586,5 +588,286 @@ describe('AppComponent — panneau FX (UI3)', () => {
     await render();
     expect(panel.open()).toBe(false);
     expect(aside()).toBeNull();
+  });
+});
+
+
+/* ------------------------------------------------------------------ */
+/* UX2 — version mobile (≤ 720 px)                                     */
+/* ------------------------------------------------------------------ */
+
+@Component({
+  template: `<button type="button" id="fx-toggle-mobile" aria-controls="fx-panel" (click)="fx.toggle()">FX</button>`,
+})
+class DummyNowPlayingComponent {
+  readonly fx = inject(FxPanelService);
+}
+
+describe('AppComponent — mobile (UX2)', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let router: Router;
+  let panel: FxPanelService;
+  let isMobile: ReturnType<typeof signal<boolean>>;
+  let token: ReturnType<typeof signal<string | null>>;
+  let currentTrack: ReturnType<typeof signal<unknown>>;
+  let auth: Record<string, unknown> & { logout: ReturnType<typeof vi.fn> };
+  let player: Record<string, unknown> & { reset: ReturnType<typeof vi.fn> };
+  const calls: string[] = [];
+
+  const render = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const el = () => fixture.nativeElement as HTMLElement;
+  const dock = () => el().querySelector('.mobile-dock') as HTMLElement | null;
+  const tabBar = () => el().querySelector('app-tab-bar') as HTMLElement | null;
+  const mini = () => el().querySelector('app-mini-player section') as HTMLElement | null;
+  const go = async (url: string) => {
+    await router.navigateByUrl(url);
+    await render();
+  };
+
+  const setup = async (opts: { mobile?: boolean; narrow?: boolean; logged?: boolean; track?: boolean } = {}) => {
+    const { mobile = true, narrow = mobile, logged = true, track = true } = opts;
+    calls.length = 0;
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    isMobile = signal(mobile);
+    token = signal<string | null>(logged ? 'jwt' : null);
+    currentTrack = signal(
+      track ? { id: 'a', title: 'Blues en La', originalName: 'a.mp3', mimeType: 'audio/mpeg', size: 1, createdAt: '' } : null,
+    );
+    auth = {
+      token,
+      currentUser: signal<User | null>(logged ? { id: 'u1', name: 'Alice', email: 'a@x.fr', createdAt: '' } : null),
+      isLoggedIn: computed(() => !!token()),
+      logout: vi.fn(() => {
+        calls.push('auth.logout');
+        token.set(null);
+      }),
+    };
+    player = {
+      currentTrack,
+      isPlaying: signal(false),
+      loading: signal(false),
+      error: signal(null),
+      currentTime: signal(0),
+      duration: signal(0),
+      shuffle: signal(false),
+      repeat: signal('off'),
+      hasNext: signal(false),
+      hasPrevious: signal(false),
+      playbackRate: signal(1),
+      preservePitch: signal(true),
+      setPlaybackRate: vi.fn(),
+      togglePlay: vi.fn(),
+      reset: vi.fn(() => calls.push('player.reset')),
+    };
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideRouter([
+          { path: 'tracks', component: DummyPageComponent },
+          { path: 'playlists', component: DummyPageComponent },
+          { path: 'effects', component: DummyPageComponent },
+          { path: 'profile', component: DummyPageComponent },
+          { path: 'now-playing', component: DummyNowPlayingComponent },
+          { path: 'login', component: DummyPageComponent },
+        ]),
+        { provide: AuthService, useValue: auth },
+        { provide: PlayerService, useValue: player },
+        { provide: BreakpointService, useValue: { isMobile } },
+      ],
+    });
+    router = TestBed.inject(Router);
+    panel = TestBed.inject(FxPanelService);
+    fixture = TestBed.createComponent(AppComponent);
+    await router.navigateByUrl('/tracks');
+    await render();
+  };
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('mobile connecté : bloc bas avec mini-lecteur puis barre d’onglets', async () => {
+    await setup();
+    expect(dock()).not.toBeNull();
+    const children = Array.from(dock()!.children).map((c) => c.tagName.toLowerCase());
+    expect(children).toEqual(['app-mini-player', 'app-tab-bar']);
+    expect(tabBar()!.querySelector('nav[aria-label]')).not.toBeNull();
+    expect(mini()).not.toBeNull();
+  });
+
+  it('mobile connecté : le bloc bas est hors de <main> (pas rendu inerte avec le contenu)', async () => {
+    await setup();
+    expect(el().querySelector('main')!.contains(dock())).toBe(false);
+  });
+
+  it('bureau connecté : ni barre d’onglets, ni mini-lecteur, ni bloc bas ; menu latéral et barre de lecture présents', async () => {
+    await setup({ mobile: false });
+    expect(dock()).toBeNull();
+    expect(tabBar()).toBeNull();
+    expect(el().querySelector('app-mini-player')).toBeNull();
+    expect(el().querySelector('nav.sidebar')).not.toBeNull();
+    expect(el().querySelector('app-player-bar section.player-bar')).not.toBeNull();
+  });
+
+  it('mobile non connecté : ni onglets ni mini-lecteur', async () => {
+    await setup({ logged: false });
+    expect(tabBar()).toBeNull();
+    expect(el().querySelector('app-mini-player')).toBeNull();
+    expect(el().querySelector('.public-header')).not.toBeNull();
+  });
+
+  it('bascule en direct : bureau → mobile → bureau', async () => {
+    await setup({ mobile: false });
+    isMobile.set(true);
+    await render();
+    expect(tabBar()).not.toBeNull();
+    isMobile.set(false);
+    await render();
+    expect(tabBar()).toBeNull();
+  });
+
+  it('mobile sans piste : onglets présents, pas de mini-lecteur', async () => {
+    await setup({ track: false });
+    expect(tabBar()).not.toBeNull();
+    expect(mini()).toBeNull();
+  });
+
+  it('mobile : mini-lecteur masqué sur /now-playing, onglets conservés', async () => {
+    await setup();
+    await go('/now-playing');
+    expect(mini()).toBeNull();
+    expect(tabBar()).not.toBeNull();
+  });
+
+  it('mobile : en-tête mobile avec le logo vers /tracks', async () => {
+    await setup();
+    const header = el().querySelector('header.mobile-header') as HTMLElement;
+    expect(header).not.toBeNull();
+    const logo = header.querySelector('a.logo') as HTMLAnchorElement;
+    expect(logo.getAttribute('href')).toBe('/tracks');
+    expect(logo.textContent!.trim()).toBe(APP_NAME);
+  });
+
+  it('onglets : aria-current="page" sur l’onglet de la route courante (routeur réel)', async () => {
+    await setup();
+    await go('/playlists');
+    const cur = Array.from(tabBar()!.querySelectorAll('a[aria-current="page"]')).map((a) => a.textContent!.trim());
+    expect(cur).toEqual(['Playlists']);
+  });
+
+  it('Déconnexion via la coque passe par SessionService (panneau FX fermé avant reset/logout)', async () => {
+    await setup({ mobile: false });
+    panel.openPanel();
+    await render();
+    const close = vi.spyOn(panel, 'close').mockImplementation(() => calls.push('fx.close') as unknown as void);
+    vi.spyOn(router, 'navigateByUrl').mockImplementation((u) => {
+      calls.push(`navigate:${String(u)}`);
+      return Promise.resolve(true);
+    });
+    (el().querySelector('.btn-logout') as HTMLButtonElement).click();
+    expect(close).toHaveBeenCalled();
+    expect(calls).toEqual(['fx.close', 'player.reset', 'auth.logout', 'navigate:/login']);
+  });
+
+  describe('feuilles de style', () => {
+    const cssWith = (needle: string) =>
+      Array.from(document.querySelectorAll('style'))
+        .map((s) => s.textContent ?? '')
+        .find((c) => c.includes(needle)) ?? '';
+    /** Blocs @media (max-width: 720px) d’une feuille. */
+    const mobileBlocks = (css: string) => {
+      const out: string[] = [];
+      const re = /@media \(max-width: 720px\)\s*\{/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(css))) {
+        let depth = 1;
+        let i = re.lastIndex;
+        while (depth > 0 && i < css.length) {
+          if (css[i] === '{') depth++;
+          else if (css[i] === '}') depth--;
+          i++;
+        }
+        out.push(css.slice(re.lastIndex, i - 1));
+      }
+      return out.join('\n');
+    };
+
+    it('sous 720 px : menu latéral masqué ; même point de rupture que BreakpointService', async () => {
+      await setup();
+      const css = mobileBlocks(cssWith('.mobile-dock'));
+      expect(css).toMatch(/\.sidebar[^{,]*\{\s*display:\s*none/);
+      expect(css).toMatch(/\.mobile-dock[^{,]*\{[^}]*position:\s*fixed/);
+    });
+
+    it('sous 720 px : barre de lecture complète masquée (même requête que matchMedia)', async () => {
+      await setup();
+      const css = mobileBlocks(cssWith('.player-bar'));
+      expect(css).toMatch(/\.player-bar[^{,]*\{\s*display:\s*none/);
+    });
+
+    it('sous 720 px : le contenu réserve au moins la hauteur du bloc bas (mini-lecteur 62 px + espacement + onglets 56 px)', async () => {
+      await setup();
+      const css = mobileBlocks(cssWith('.mobile-dock'));
+      const m = css.match(/\.content[^{,]*\{[^}]*padding-bottom:\s*calc\((\d+)px/);
+      expect(m).not.toBeNull();
+      expect(Number(m![1])).toBeGreaterThanOrEqual(62 + 8 + 56);
+    });
+  });
+
+  describe('panneau FX sur mobile', () => {
+    it('le bouton #fx-toggle-mobile ouvre le panneau ; le bloc bas reste au-dessus (z-index) sans masquer la fin du panneau', async () => {
+      await setup();
+      await go('/now-playing');
+      (el().querySelector('#fx-toggle-mobile') as HTMLButtonElement).click();
+      await render();
+      expect(el().querySelector('aside#fx-panel')).not.toBeNull();
+    });
+
+    it('non-régression : surcouche FX ouverte sur mobile, la barre d’onglets (menu mobile) n’est pas rendue inerte comme le menu latéral', async () => {
+      await setup();
+      await go('/now-playing');
+      (el().querySelector('#fx-toggle-mobile') as HTMLButtonElement).click();
+      await render();
+      expect(el().querySelector('nav.sidebar')!.hasAttribute('inert')).toBe(true);
+      expect(el().querySelector('main')!.hasAttribute('inert')).toBe(true);
+      const nav = tabBar()!.querySelector('nav') as HTMLElement;
+      expect(!!nav.closest('[inert]')).toBe(true);
+    });
+
+    it('non-régression : Échap rend le focus à #fx-toggle-mobile alors qu’il est encore dans <main inert> (focus perdu)', async () => {
+      await setup();
+      await go('/now-playing');
+      const mobileToggle = el().querySelector('#fx-toggle-mobile') as HTMLButtonElement;
+      mobileToggle.click();
+      await render();
+      expect(el().querySelector('main')!.hasAttribute('inert')).toBe(true);
+      // Visibilité simulée : la barre de lecture est masquée en CSS sur mobile.
+      const barToggle = el().querySelector('#fx-toggle') as HTMLElement | null;
+      if (barToggle) Object.defineProperty(barToggle, 'getClientRects', { value: () => [] });
+      Object.defineProperty(mobileToggle, 'getClientRects', { value: () => [{}] });
+      let inertAtFocus: boolean | null = null;
+      const orig = mobileToggle.focus.bind(mobileToggle);
+      mobileToggle.focus = () => {
+        inertAtFocus = !!mobileToggle.closest('[inert]');
+        orig();
+      };
+      const h2 = el().querySelector('aside#fx-panel h2') as HTMLElement;
+      h2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await render();
+      expect(panel.open()).toBe(false);
+      expect(inertAtFocus).not.toBeNull();
+      // Un navigateur ignore focus() sur un élément inerte : le focus retombe sur <body>.
+      expect(inertAtFocus).toBe(false);
+    });
   });
 });

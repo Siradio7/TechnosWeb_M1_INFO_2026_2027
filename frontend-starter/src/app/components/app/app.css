@@ -130,3 +130,25 @@ app-player-bar { position: relative; z-index: 2; }
   .btn-logout { margin-top: 0; margin-left: auto; }
   .content { min-height: 0; padding: var(--space-4); }
 }
+
+/* En-tête mobile (logo seul) : masqué sur bureau. */
+.mobile-header { display: none; }
+
+/* Mobile : menu latéral remplacé par la barre d'onglets, mini-lecteur au-dessus. */
+@media (max-width: 720px) {
+  .mobile-header {
+    display: flex; align-items: center; position: relative; z-index: 1;
+    padding: var(--space-3) var(--space-4) 0;
+  }
+  .shell .sidebar { display: none; }
+  .shell { padding: var(--space-3); }
+  /* Réserve la hauteur du mini-lecteur et des onglets pour ne pas masquer la fin du contenu. */
+  .content { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .mobile-dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+    display: flex; flex-direction: column; gap: var(--space-2);
+  }
+  app-mini-player { margin: 0 var(--space-2); }
+  /* Le panneau FX laisse la place au dock. */
+  .fx-column { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+}

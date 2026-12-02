@@ -1,5 +1,11 @@
 @if (auth.isLoggedIn()) {
   <app-ambient-background />
+  <header class="mobile-header" [attr.inert]="overlayOpen() ? '' : null">
+    <a class="logo" routerLink="/tracks">
+      <app-icon name="wave" [size]="24" />
+      <span>{{ appName }}</span>
+    </a>
+  </header>
   <div class="shell">
     <nav class="sidebar glass" aria-label="Navigation principale" [attr.inert]="overlayOpen() ? '' : null">
       <a class="logo" routerLink="/tracks">
@@ -49,6 +55,12 @@
     }
   </div>
   <app-player-bar />
+  @if (breakpoint.isMobile()) {
+    <div class="mobile-dock" [attr.inert]="overlayOpen() ? '' : null">
+      <app-mini-player />
+      <app-tab-bar />
+    </div>
+  }
   <app-toast-host />
 } @else {
   <header class="public-header">

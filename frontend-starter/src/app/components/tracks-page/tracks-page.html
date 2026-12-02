@@ -1,4 +1,4 @@
-<section class="library">
+<section class="library" [class.mobile]="breakpoint.isMobile()">
   <!-- En-tête de page -->
   <header class="page-head">
     <div>
@@ -7,26 +7,26 @@
       <p class="page-count">{{ total() }} morceau{{ total() > 1 ? 'x' : '' }}</p>
     </div>
     <div class="head-actions">
-      <label class="search">
+      <label class="search" [class.has-query]="query()">
         <span class="sr-only">Rechercher dans la bibliothèque</span>
         <app-icon name="search" [size]="18" />
         <input #searchInput type="search" [value]="query()" (input)="onSearch($event)" placeholder="Rechercher" />
       </label>
       @if (pages() <= 1 && !query()) {
-        <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()">Actualiser</button>
+        <button type="button" class="btn-secondary refresh" (click)="load()" [disabled]="loading()">Actualiser</button>
       }
       <button #importButton type="button" class="btn-primary with-icon" (click)="openUpload()">
-        <app-icon name="plus" [size]="18" /> Importer
+        <app-icon name="plus" [size]="18" /> <span class="btn-text">Importer</span>
       </button>
     </div>
   </header>
 
   <div class="play-actions">
     <button type="button" class="btn-play-all" (click)="playAll()" [disabled]="filteredTracks().length === 0" aria-label="Tout lire">
-      <app-icon name="play" [size]="24" />
+      <app-icon name="play" [size]="24" /><span class="mobile-text" aria-hidden="true">Tout lire</span>
     </button>
     <button type="button" class="btn-icon" (click)="playShuffled()" [disabled]="filteredTracks().length === 0" aria-label="Lecture aléatoire">
-      <app-icon name="shuffle" />
+      <app-icon name="shuffle" /><span class="mobile-text" aria-hidden="true">Aléatoire</span>
     </button>
   </div>
 
@@ -50,6 +50,25 @@
       <p>Aucun morceau ne correspond à « {{ query() }} ».</p>
       <button type="button" class="btn-secondary" (click)="clearSearch()">Effacer la recherche</button>
     </div>
+  } @else if (breakpoint.isMobile()) {
+    <ul #mobileList class="track-list" aria-label="Morceaux de la bibliothèque">
+      @for (track of filteredTracks(); track track.id) {
+        @let current = player.currentTrack()?.id === track.id;
+        <li class="track-row" [class.active]="current" [attr.aria-current]="current ? 'true' : null">
+          <app-cover [seed]="track.id" [size]="48" [glow]="current" [playing]="current && player.isPlaying()" />
+          <div class="row-text">
+            <b class="track-title">{{ track.title }}</b>
+            <small class="muted">
+              @if (current) { <span class="sr-only">En cours de lecture · </span> }
+              {{ track.originalName }} · {{ formatSize(track.size) }}
+            </small>
+          </div>
+          <button type="button" class="btn-icon more-btn" (click)="openSheet(track, $event)" aria-haspopup="dialog" [attr.aria-label]="'Actions pour ' + track.title">
+            @if (deletingTrackId() === track.id) { <span class="spinner" aria-hidden="true"></span> } @else { <app-icon name="more" /> }
+          </button>
+        </li>
+      }
+    </ul>
   } @else {
     <table class="tracks-table">
       <caption class="sr-only">Morceaux de la bibliothèque</caption>
@@ -168,6 +187,31 @@
       <button type="button" class="btn-primary" (click)="upload(fileInput)" [disabled]="!file || uploading()">
         @if (uploading()) { Envoi en cours ({{ uploadProgress() ?? 0 }}%)… } @else { Envoyer le morceau }
       </button>
+    </div>
+  </dialog>
+
+  <!-- Panneau d'actions mobile (bottom sheet) -->
+  <dialog #actionSheet class="action-sheet" aria-labelledby="sheet-title" (cancel)="onSheetCancel($event)" (click)="onSheetClick($event)">
+    <div class="sheet-body">
+      <span class="handle" aria-hidden="true"></span>
+      @if (sheetTarget(); as track) {
+        <div class="sheet-head">
+          <app-cover [seed]="track.id" [size]="48" />
+          <div class="row-text">
+            <h2 id="sheet-title" class="track-title">{{ track.title }}</h2>
+            <small class="muted">{{ track.originalName }} · {{ formatSize(track.size) }}</small>
+          </div>
+        </div>
+        <ul class="sheet-actions">
+          <li><button type="button" (click)="sheetPlay(track)" [attr.aria-label]="'Lire ' + track.title"><app-icon name="play" />Lire maintenant</button></li>
+          <li><button type="button" (click)="sheetEnqueue(track)" [attr.aria-label]="'Ajouter ' + track.title + ' à la file'"><app-icon name="queue-add" />Ajouter à la file</button></li>
+          <li><button type="button" (click)="sheetAddToPlaylist(track)" [attr.aria-label]="'Ajouter ' + track.title + ' à une playlist'"><app-icon name="playlist" />Ajouter à une playlist</button></li>
+          <li><button type="button" class="danger" (click)="sheetDelete(track)" [disabled]="deletingTrackId() !== null" [attr.aria-label]="'Supprimer ' + track.title"><app-icon name="trash" />Supprimer de la bibliothèque</button></li>
+        </ul>
+        <button type="button" class="btn-secondary sheet-cancel" (click)="closeSheet()">Annuler</button>
+      } @else {
+        <h2 id="sheet-title" class="sr-only">Actions</h2>
+      }
     </div>
   </dialog>
 
