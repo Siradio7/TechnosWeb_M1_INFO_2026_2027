@@ -141,17 +141,19 @@ Une maquette validée (bibliothèque, vue « En cours de lecture » avec un pann
 - Chaque pédale a un voyant, 3 potentiomètres (`app-knob`, réglable par glisser ou au clavier, `role="slider"`) et un interrupteur. Sous la grille, un panneau affiche les réglages détaillés de la pédale sélectionnée.
 - *Tests :* le potentiomètre (valeurs, bornes, clavier, `aria-valuetext`), la courbe (calcul du tracé, clavier) et la sélection d'une pédale.
 
-### Phase 3 — Données côté serveur
+### Phase 3 — Données sauvegardées dans le navigateur (IndexedDB)
 
-**F12. Presets sauvegardés**
-- Backend : un modèle `Preset` (`ownerId`, `name`, `chain` : la liste des effets avec leurs réglages, et `trackId` facultatif) et les routes `GET/POST/PUT/DELETE /api/presets`, avec contrôle de propriété.
-- Frontend : `PresetService`, qui permet d'enregistrer la configuration actuelle et de recharger un preset, et qui applique automatiquement le preset associé à un morceau.
-- *Tests backend :* 401 sans token, 400 si le nom manque ou si la chaîne n'est pas valide, et la validation du schéma. *Tests frontend :* les appels HTTP de `PresetService`.
+`frontend-starter/AGENTS.md` interdit de modifier `backend/`. Les presets et les playlists sont donc stockés dans le navigateur avec **IndexedDB**, une API native. Chaque enregistrement porte l'identifiant de l'utilisateur connecté, pour que plusieurs comptes puissent partager un même navigateur. Contrepartie : les données ne suivent pas le compte d'un appareil à l'autre. L'export et l'import en fichier JSON compensent en partie.
+
+**F12. Presets sauvegardés (« Mes réglages »)**
+- Un accès générique à IndexedDB (`IndexedDbService` : ouverture de la base, versions, magasins `presets` et `playlists` indexés par propriétaire), et un dépôt en mémoire pour les tests.
+- `PresetService` : enregistre la configuration actuelle (vitesse, hauteur, égaliseur, pédalier), l'applique, la renomme, la supprime, l'exporte et l'importe en JSON, et applique automatiquement le preset lié au morceau en cours.
+- *Tests :* le service sur un dépôt en mémoire, la validation à l'import, l'isolation par utilisateur et l'interface.
 
 **F13. Playlists**
-- Backend : un modèle `Playlist` (`ownerId`, `name`, `trackIds[]`) et des routes CRUD, plus `PUT /api/playlists/:id/tracks` pour l'ordre des morceaux. Seuls les morceaux qui appartiennent à l'utilisateur sont acceptés.
-- Frontend : une page `/playlists`, l'ajout d'un morceau à une playlist, et la lecture d'une playlist entière dans la file.
-- *Tests :* le contrôle de propriété, la validation, et les appels HTTP du service.
+- `PlaylistService` (IndexedDB) : création, renommage, suppression, ajout et retrait de morceaux, réordonnancement et lecture de toute la playlist.
+- Une page `/playlists`, et l'ajout d'un morceau à une playlist depuis la bibliothèque. Les morceaux supprimés de la bibliothèque sont signalés ou retirés.
+- *Tests :* le service, l'isolation par utilisateur et l'interface.
 
 ### Phase 4 — Fonctionnalités avancées (bonus)
 

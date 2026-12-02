@@ -1,0 +1,76 @@
+<section class="card" aria-labelledby="user-presets-title">
+  <h2 id="user-presets-title">Mes réglages</h2>
+  @if (!service.available) {
+    <p class="help">La sauvegarde des réglages n'est pas disponible dans ce navigateur.</p>
+  }
+  <form class="save" (submit)="save($event)">
+    <fieldset [disabled]="!service.available">
+      <legend>Enregistrer les réglages actuels</legend>
+      <div class="row">
+        <label class="field">
+          <span>Nom</span>
+          <input type="text" name="name" required [attr.maxlength]="maxLength" [value]="name()" (input)="onName($event)" />
+        </label>
+        @if (currentTrack(); as track) {
+          <label class="check">
+            <input type="checkbox" name="link" [checked]="link()" (change)="onLink($event)" />
+            Lier à : {{ track.title }}
+          </label>
+        }
+        <button type="submit" class="btn primary" [disabled]="!canSave()">Enregistrer</button>
+      </div>
+    </fieldset>
+  </form>
+  <p class="msg success" role="status">{{ success() }}</p>
+  @if (failure() || service.error(); as msg) {
+    <p class="msg error" role="alert">{{ failure() || service.error() }}</p>
+  }
+
+  <label class="check">
+    <input type="checkbox" [checked]="service.autoApply()" (change)="onAuto($event)" />
+    Appliquer automatiquement les réglages liés à un morceau
+  </label>
+
+  <div class="import">
+    <label for="preset-import">Importer un fichier</label>
+    <input id="preset-import" type="file" accept=".json,application/json" [disabled]="!service.available" (change)="importFile($event)" />
+  </div>
+
+  @if (service.loading()) {
+    <p class="help">Chargement…</p>
+  } @else if (service.presets().length === 0) {
+    <p class="help">Aucun réglage enregistré pour l'instant.</p>
+  } @else {
+    <ul class="list">
+      @for (p of service.presets(); track p.id) {
+        <li class="item" [attr.data-preset-id]="p.id">
+          @if (editingId() === p.id) {
+            <form class="row" (submit)="confirmRename($event, p)" (keydown.escape)="cancelRename()">
+              <label class="field">
+                <span>Nouveau nom de « {{ p.name }} »</span>
+                <input type="text" required [attr.maxlength]="maxLength" [value]="editName()" (input)="onEditName($event)" />
+              </label>
+              <button type="submit" class="btn primary">Valider</button>
+              <button type="button" class="btn" (click)="cancelRename()">Annuler</button>
+            </form>
+          } @else {
+            <div class="info">
+              <span class="title">{{ p.name }}</span>
+              <span class="meta">Mis à jour le {{ formatDate(p.updatedAt) }}</span>
+              @if (p.trackTitle) {
+                <span class="meta">Lié à {{ p.trackTitle }}</span>
+              }
+            </div>
+            <div class="actions">
+              <button type="button" class="btn primary" data-action="apply" [attr.aria-label]="'Appliquer ' + p.name" (click)="apply(p)">Appliquer</button>
+              <button type="button" class="btn" data-action="rename" [attr.aria-label]="'Renommer ' + p.name" (click)="startRename(p)">Renommer</button>
+              <button type="button" class="btn" [attr.aria-label]="'Exporter ' + p.name" (click)="exportPreset(p)">Exporter</button>
+              <button type="button" class="btn danger" [attr.aria-label]="'Supprimer ' + p.name" (click)="remove(p)">Supprimer</button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+  <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
+</section>

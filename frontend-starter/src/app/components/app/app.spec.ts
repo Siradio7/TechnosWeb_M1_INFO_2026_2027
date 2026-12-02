@@ -11,6 +11,7 @@ import { MediaSessionService } from '../../shared/services/media-session.service
 import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { APP_NAME } from '../../shared/app-config';
 import { FxPanelService } from '../../shared/services/fx-panel.service';
+import { UserPresetService } from '../../shared/audio/user-presets/user-preset.service';
 
 describe('AppComponent (F2)', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -150,6 +151,29 @@ describe('AppComponent (F2)', () => {
     });
     TestBed.createComponent(AppComponent);
     expect(rack).toHaveBeenCalledTimes(1);
+  });
+
+  it('instancie UserPresetService au démarrage (application automatique des réglages liés à un morceau)', () => {
+    TestBed.resetTestingModule();
+    const presets = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: PlayerService, useValue: player },
+        { provide: UserPresetService, useFactory: () => (presets(), {}) },
+      ],
+    });
+    TestBed.createComponent(AppComponent);
+    expect(presets).toHaveBeenCalledTimes(1);
+  });
+
+  it('le vrai UserPresetService est créé avec la coque (sans IndexedDB : indisponible, sans erreur)', async () => {
+    await render();
+    const s = TestBed.inject(UserPresetService);
+    expect(s).toBeInstanceOf(UserPresetService);
+    expect(s.error()).toBeNull();
   });
 });
 

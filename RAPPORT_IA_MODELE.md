@@ -626,3 +626,29 @@ Le plan complet du projet se trouve dans `PLAN_PROJET_LECTEUR.md`. Chaque foncti
   - Le processeur est évalué avec une fausse classe de base, et il fonctionne aussi à partir du code minifié par esbuild et du vrai bundle de production.
   - Le rendu du graphe du karaoké est vérifié par un petit évaluateur.
   - Frontend : 1388 tests sur 1388 réussis, et `ng build` réussit. Dans le navigateur, le module se charge sans avertissement.
+
+## Phase 3 — choix du stockage
+
+`frontend-starter/AGENTS.md` interdit de modifier `backend/`. Les presets et les playlists sont donc stockés dans le navigateur avec **IndexedDB**, une API native. Chaque enregistrement porte l'identifiant de l'utilisateur, pour isoler les comptes qui partagent un même navigateur. L'export et l'import JSON permettent de transférer des réglages d'un appareil à l'autre. Le plan (`PLAN_PROJET_LECTEUR.md`) a été mis à jour en conséquence.
+
+## F12 — « Mes réglages » (presets utilisateur dans IndexedDB)
+
+* **Modifications apportées :**
+  - `shared/storage/` : `IndexedDbService`, avec la base `sillon` v1 et les magasins `presets` et `playlists` indexés `byOwner`.
+    - Une seule ouverture mise en cache ; `onblocked` et `onversionchange` sont gérés.
+    - Une écriture n'est résolue qu'à `oncomplete` de sa transaction.
+    - Une interface `RecordStore` et le jeton `RECORD_STORE` permettent d'injecter `InMemoryRecordStore` dans les tests.
+  - `shared/audio/user-presets/` : le modèle `UserPreset`, `validatePresetSettings()` (qui valide et borne tout) et `UserPresetService`.
+    - Enregistrement de la configuration complète, application, renommage, suppression, export et import JSON (`sillon-preset` v1).
+    - Application automatique du preset lié au morceau en cours (option mémorisée).
+    - Rechargement de la liste quand l'utilisateur change.
+  - `components/user-presets/` : la section « Mes réglages » du Studio, avec confirmations, renommage dans la liste, téléchargement par URL Blob révoquée et import par la File API.
+* **Défauts trouvés par le sous-agent de test, puis corrigés :**
+  - Suppression possible du preset d'un autre utilisateur à partir de son id.
+  - Un enregistrement en cours pendant un changement d'utilisateur apparaissait chez le nouvel utilisateur. Le propriétaire et les réglages sont maintenant capturés au moment du clic.
+  - Pas de réapplication automatique lors d'un aller-retour A → B → A.
+  - L'enregistrement d'un preset lié à la piste en cours le réappliquait aussitôt.
+  - Le focus était perdu après renommage, annulation et suppression.
+  - Deux enregistrements simultanés créaient des doublons : les écritures sont maintenant mises en file et le bouton est désactivé.
+  - Un message d'erreur restait affiché ; un nom importé pouvait couper un emoji ou finir par un espace ; une connexion restait orpheline après `onblocked` ; l'import n'avait pas de limite de taille (256 Ko maintenant).
+* **Vérifications :** 135 tests ajoutés, dont un faux IndexedDB écrit dans le spec, des courses simulées avec un dépôt différé, et la pollution de prototype via `__proto__`. Frontend : 1523 tests sur 1523 réussis, et `ng build` réussit. Vérifié dans le navigateur : un preset persiste après rechargement de la page, et le focus est géré après suppression.

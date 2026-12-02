@@ -3,10 +3,11 @@ import { EffectsRackService } from '../../shared/audio/effects-rack.service';
 import { EffectsRackComponent } from '../effects-rack/effects-rack';
 import { EqCurveEditorComponent } from '../eq-curve-editor/eq-curve-editor';
 import { PlaybackControlsComponent } from '../playback-controls/playback-controls';
+import { UserPresetsComponent } from '../user-presets/user-presets';
 
-/** Page « Studio » : parcours du signal, vitesse et ambiances, égaliseur en courbe et pédalier. */
+/** Page « Studio » : parcours du signal, vitesse et ambiances, égaliseur en courbe , pédalier et « Mes réglages ». */
 @Component({
-  imports: [PlaybackControlsComponent, EqCurveEditorComponent, EffectsRackComponent],
+  imports: [PlaybackControlsComponent, EqCurveEditorComponent, EffectsRackComponent, UserPresetsComponent],
   templateUrl: './effects-page.html',
   styleUrl: './effects-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

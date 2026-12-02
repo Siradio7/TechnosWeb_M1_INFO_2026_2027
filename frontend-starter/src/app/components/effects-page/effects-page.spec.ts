@@ -5,6 +5,8 @@ import { installFakeAudioContext } from '../../shared/testing/fake-audio-context
 import { routes } from '../../routes';
 import { authGuard } from '../../shared/guards/auth.guard';
 import { EffectsRackService } from '../../shared/audio/effects-rack.service';
+import { RECORD_STORE } from '../../shared/storage/record-store';
+import { InMemoryRecordStore } from '../../shared/testing/in-memory-record-store';
 
 describe('EffectsPageComponent', () => {
   let restore: () => void;
@@ -137,6 +139,41 @@ describe('EffectsPageComponent', () => {
       expect(TestBed.inject(EffectsRackService).slots()).toHaveLength(3);
       expect(el.querySelector('.step.accent')!.textContent!.trim()).toBe('3 pédales');
       vi.unstubAllGlobals();
+    });
+  });
+  describe('F12 — section « Mes réglages »', () => {
+    it('présente après le pédalier, avec son titre et le formulaire', async () => {
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const presets = el.querySelector('app-user-presets');
+      const rack = el.querySelector('app-effects-rack');
+      expect(presets).not.toBeNull();
+      expect(presets!.querySelector('h2')!.textContent!.trim()).toBe('Mes réglages');
+      expect(rack!.compareDocumentPosition(presets!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(presets!.querySelector('button[type="submit"]')!.textContent!.trim()).toBe('Enregistrer');
+    });
+
+    it("sans IndexedDB (happy-dom) : message d'indisponibilité, pas d'erreur", async () => {
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const presets = (fixture.nativeElement as HTMLElement).querySelector('app-user-presets')!;
+      if (typeof indexedDB === 'undefined') {
+        expect(presets.textContent).toContain("La sauvegarde des réglages n'est pas disponible");
+      }
+      expect(presets.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('avec un dépôt en mémoire : la section est utilisable', async () => {
+      TestBed.overrideProvider(RECORD_STORE, { useValue: new InMemoryRecordStore() });
+      const fixture = TestBed.createComponent(EffectsPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const presets = (fixture.nativeElement as HTMLElement).querySelector('app-user-presets')!;
+      expect(presets.textContent).not.toContain("n'est pas disponible");
+      expect((presets.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(false);
     });
   });
 });

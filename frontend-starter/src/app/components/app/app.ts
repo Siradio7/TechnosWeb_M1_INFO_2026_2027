@@ -5,6 +5,7 @@ import { PlayerService } from '../../shared/services/player.service';
 import { KeyboardShortcutsService } from '../../shared/services/keyboard-shortcuts.service';
 import { MediaSessionService } from '../../shared/services/media-session.service';
 import { EffectsRackService } from '../../shared/audio/effects-rack.service';
+import { UserPresetService } from '../../shared/audio/user-presets/user-preset.service';
 import { PlayerBarComponent } from '../player-bar/player-bar';
 import { FxPanelComponent } from '../fx-panel/fx-panel';
 import { FxPanelService } from '../../shared/services/fx-panel.service';
@@ -33,6 +34,8 @@ export class AppComponent {
   private readonly mediaSession = inject(MediaSessionService);
   /** Injecté au démarrage pour appliquer l'égaliseur et le pédalier persistés sans ouvrir la page Effets. */
   private readonly effectsRack = inject(EffectsRackService);
+  /** Instancié au démarrage pour l'application automatique des réglages liés à un morceau. */
+  private readonly userPresets = inject(UserPresetService);
 
   /** Vrai sous 1100 px : le panneau d'effets devient une surcouche qui rend le reste de la page inerte. */
   readonly narrow = signal(false);
